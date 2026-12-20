@@ -24,10 +24,11 @@ document.querySelector('form').onsubmit=async e=>{
   const script=URL.createObjectURL(new Blob([contents.ui],{type:'text/javascript'}))
   const mod=await import(script)
   URL.revokeObjectURL(script)
+  const bridgeKey=await sub.importKey('raw',enc.encode('reader-v1:'+e.target.elements.password.value.trim()),{name:'HMAC',hash:'SHA-256'},false,['sign'])
   e.target.reset()
   document.body.innerHTML='<header id="head"></header><main id="app">正在打开资料…</main><div id="toast" role="alert"></div>'
   document.querySelector('style').textContent=contents.style
-  await mod.start(dbKey,enc,dec,to64,from64)
+  await mod.start(dbKey,enc,dec,to64,from64,bridgeKey)
  }catch(err){
   msg.textContent=err.name==='OperationError'?'密码不正确或资源受损。':'加载失败，请检查网络和浏览器后重试。'
  }finally{btn.disabled=false}
