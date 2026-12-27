@@ -1,0 +1,1 @@
+import{bv as e,lb as t,s_ as n,xu as r}from"./foundation-ik_8yxYh.js";async function i(i,{store:a=t,fetch:o=r}={}){let s=[];for(let t of[...e(i),...n(i)])try{if(await a.has(t.m.hash))continue;await o(t.m.hash,{mime:t.m.mime,size:t.m.size}),s.push(t.m.hash)}catch{}return s}export{i as ensureSoundFiles};

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>
+  // Set direction before first paint so an RTL profile never flashes as LTR.
+  // The app re-applies this on every language change (lib/i18n.js setLang).
+  // i18n-core RTL_LANGS is the runtime source of truth — keep this list in sync.
+  try {
+    var s = JSON.parse(localStorage.getItem('gym_state_v1') || '{}');
+    var browserLang = (navigator.language || '').slice(0, 2).toLowerCase();
+    var l = s.lang || (browserLang === 'ar' || browserLang === 'fa' ? browserLang : 'en');
+    document.documentElement.lang = l;
+    document.documentElement.dir = l === 'ar' || l === 'fa' ? 'rtl' : 'ltr';
+  } catch (e) {}
+  
+  // Runs before the entry module. No storage writes, network probes or retries
+  // from the timer. A slow response is allowed to finish in the same tab.
+  (function () {
+    var since = Date.now(), timer, error = '', previous = '', lastSecond = -1;
+    var zh = true;
+    try {
+      var profile = window.s || {};
+      var choice = profile.langAuto !== true && profile.lang || localStorage.getItem('gym_lang_pick');
+      zh = !choice || /^zh\b/i.test(choice);
+    } catch (ignore) {}
+    var words = zh ? {
+      title:'SSP 运动表现', loading:'正在打开训练界面', slow:'正在加载训练工具，请保持页面打开',
+      offline:'网络已断开，连接后可以重新加载', failed:'训练界面加载失败，请检查网络后重试',
+      browser:'浏览器无法启动训练界面，请更新浏览器或重试', retry:'重新加载', elapsed:'已等待 ', unit:' 秒'
+    } : {
+      title:'SSP Performance', loading:'Opening your training space', slow:'Still loading training tools. Keep this page open.',
+      offline:'You are offline. Reconnect and try again.', failed:'Could not load the app. Check your connection and try again.',
+      browser:'Unable to start. Update your browser or try again.', retry:'Reload', elapsed:'Waiting ', unit:' s'
+    };
+    function stop() {
+      clearTimeout(timer);
+      window.removeEventListener('error', failed, true);
+      window.removeEventListener('online', show);
+      window.removeEventListener('offline', show);
+    }
+    function failed(e) {
+      var t = e.target, asset = t && (t.src || t.href) || '';
+      if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK' && (t.rel === 'stylesheet' || t.rel === 'modulepreload')) &&
+        /\/(?:assets\/(?:index|foundation|library-data|movement-data|vendor|rolldown-runtime)-[^/]+\.(?:js|css)|src\/main\.jsx)(?:[?#]|$)/.test(asset)) error = 'failed';
+      if (e.message && /SyntaxError|Unexpected|Invalid regular expression/i.test(e.message)) error = 'browser';
+      if (error) show();
+    }
+    function show() {
+      clearTimeout(timer);
+      var b = document.getElementById('boot');
+      if (!b || b.hasAttribute('data-leaving')) {
+        if (!b && document.readyState === 'loading') timer = setTimeout(show, 100);
+        else stop();
+        return;
+      }
+      var sec = Math.max(0, Math.floor((Date.now() - since) / 1000));
+      var mode = navigator.onLine === false ? 'offline' : error || (sec >= 8 ? 'slow' : 'loading');
+      var busy = mode === 'loading' || mode === 'slow';
+      var message = b.querySelector('[data-message]'), retry = b.querySelector('button');
+      if (!message || !retry) { timer = setTimeout(show, 100); return; }
+      if (previous !== mode) {
+        b.setAttribute('lang', zh ? 'zh-CN' : 'en');
+        b.setAttribute('data-state', mode);
+        b.querySelector('strong').textContent = words.title;
+        message.setAttribute('role', busy ? 'status' : 'alert');
+        message.textContent = words[mode];
+        retry.textContent = words.retry;
+        retry.onclick = function () { location.reload(); };
+        previous = mode;
+      }
+      retry.hidden = busy && sec < 20;
+      if (lastSecond !== sec || !busy)
+        b.querySelector('small').textContent = busy && sec >= 8 ? words.elapsed + sec + words.unit : '';
+      lastSecond = sec;
+      timer = setTimeout(show, 500);
+    }
+    window.addEventListener('error', failed, true);
+    window.addEventListener('online', show);
+    window.addEventListener('offline', show);
+    timer = setTimeout(show, 60);
+  })();
+</script>
+<title>SSP 运动表现 · openGym × Running World</title><script>
+  (function () {
+    try {
+      var saved = window.s || {};
+      var picked = saved.langAuto !== true && saved.lang || localStorage.getItem('gym_lang_pick');
+      if (picked && picked !== 'zh') return;
+      ["./assets/zh-Btnm-S1B.js","./assets/zh-C8NHw_Bb.js","./assets/zh-D3tV4g5j.js"].forEach(function (url) {
+        var link = document.createElement('link');
+        link.rel = 'modulepreload';
+        link.crossOrigin = 'anonymous';
+        link.href = url;
+        document.head.appendChild(link);
+      });
+    } catch (e) {}
+  })();
+  </script>
+<meta name="description" content="SSP 训练记录、杠铃测速和动作分析">
+<meta name="theme-color" content="#0b1210">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SSP 训练">
+<!-- use-credentials: browsers fetch the manifest without cookies, even same-origin; behind an auth
+     proxy (Authelia, Cloudflare Access, Teleport…) that fetch is a login redirect and the Home Screen
+     icon comes out generic. iOS 26 reads the icon from the manifest, so this is where it shows. -->
+<link rel="manifest" href="manifest.json" crossorigin="use-credentials">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgcng9IjIwIiBmaWxsPSIjMzg0ODQzIi8+PHN2ZyB4PSIxMSIgeT0iMTMiIHdpZHRoPSI3OCIgaGVpZ2h0PSI2OCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB2aWV3Qm94PSI1MzMuNTYgMjI5Ljc3IDE3MC45NiAxNDguMDgiPgogIDxwYXRoIGZpbGw9IiNmZmYiIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDcwNC41MDUsMzc3LjgzNDU0KSIgZD0iTTAgMC0xNy40OTggMzAuMzA4LTIyLjYwOSAyMS40NTUtNjcuMDQyIDQ3LjEwNy03Mi43NjYgNDMuODAyLTcyLjc2NyA0My44MDMtOTkuOTI1IDI4LjExOS04OS4xMSAyMS44ODEtMTEwLjc0NCAyMS44NzYtMTM1LjgyOSA3LjM5LTM1LjA2IDcuMzk1LTcwLjk2OSAyOC4xMjYtNjcuMDUzIDMwLjM4Ny0yOS44NTMgOC45MDktMzQuOTk3IDBaIi8+CiAgPHBhdGggZmlsbD0iI2ZmZiIgdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsNjA3Ljg3OSwzMzYuNjcwNCkiIGQ9Ik0wIDBILjAwMkwtLjAwMiAzMS4zNjItMTAuODExIDI1LjExNiAuMDAyIDQzLjg1NC0uMDAyIDcyLjgyMS01MC4zODMtMTQuNDUxLTE0LjQ3NCA2LjI4MVYxLjc2TC01MS42OTMtMTkuNzI5LTU2LjgxNy0xMC44NTMtNzQuMzE1LTQxLjE2SC0zOS4zMThMLTQ0LjQ0OS0zMi4yNzMgMC02LjYwOVoiLz4KICA8cGF0aCBmaWxsPSIjYjdkNDUwIiB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSw2MjYuMjc3NSwzMDMuMDYzMDMpIiBkPSJNMCAwIC4wMDEgMTMuNDkzIDExLjY4NS02Ljc0NFpNMS43MzEgNDIuOTc3SDEwLjI2N0wtNy4yMzEgNzMuMjg1LTI0LjcyOSA0Mi45NzdILTE0LjQ4NUwtMTQuNDg2LTM3Ljk2IDAtMjkuNTk2IC4wMDEtMTYuNzI3IDU0LjI5My00OC4wNzJaIi8+Cjwvc3ZnPjwvc3ZnPg==">
+  <script type="module" crossorigin src="./assets/index-BN7q02IW.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-XKyaHtl9.js">
+  <link rel="modulepreload" crossorigin href="./assets/vendor-D0sOHRFg.js">
+  <link rel="modulepreload" crossorigin href="./assets/movement-data-Cu0pQ5OP.js">
+  <link rel="modulepreload" crossorigin href="./assets/library-data-CV7qkPcV.js">
+  <link rel="modulepreload" crossorigin href="./assets/foundation-ik_8yxYh.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-CMLxMmHH.css">
+</head>
+<body>
+<!-- The boot screen: painted with the HTML, before any script runs, so the gap between the
+     native splash and the first real screen is the logo loading its plates instead of a black
+     page. Same dark and lime as the native splash. lib/boot.js takes it away the moment the
+     app can draw, so it never adds a wait. -->
+
+<style>
+  #boot{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;overflow:auto;box-sizing:border-box;
+    padding:24px 16px;text-align:center;background:radial-gradient(ellipse 55vmin 55vmin at 50% 42%,#1b2d24,transparent),#0b1210;
+    font:500 15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f4f8f4;transition:opacity .22s ease-out}
+  #boot.out{opacity:0;pointer-events:none}
+  #boot>div{width:min(340px,100%);margin:auto}
+  #boot .ssp-orbit{display:grid;place-items:center;position:relative;width:136px;height:136px;margin:0 auto 24px;
+    border:1px solid #435344;border-radius:50%;background:#14211bea;box-shadow:0 0 0 12px #a5bd6b07}
+  #boot .ssp-orbit::before{content:"";position:absolute;inset:-1px;border-radius:50%;border:2px solid transparent;
+    border-top-color:#cbe577;border-right-color:#8aaf6b;animation:ssp-enter 1.8s linear infinite}
+  #boot svg{width:84px;height:auto;transform:translateY(-3px)}
+  #boot strong{font-size:24px;letter-spacing:-.03em;line-height:1.25}
+  #boot [data-message]{display:block;color:#c4cec6;margin:10px 0 0;overflow-wrap:anywhere}
+  #boot small{display:block;min-height:22px;margin-top:6px;color:#b6c2b8;font-size:13px;font-variant-numeric:tabular-nums}
+  #boot [data-retry]{height:60px}
+  #boot button{font:inherit;font-weight:650;color:#0b1210;background:#cbe577;border:0;border-radius:30px;
+    min-height:46px;padding:10px 25px;cursor:pointer}
+  #boot button[hidden]{display:none}
+  #boot button:focus-visible{outline:2px solid white;outline-offset:4px}
+  #boot[data-state="offline"] .ssp-orbit::before,#boot [role="alert"]{animation:none;color:#f1dfab}
+  #boot[data-state="failed"] .ssp-orbit::before,#boot[data-state="browser"] .ssp-orbit::before{animation:none}
+  @keyframes ssp-enter{to{transform:rotate(1turn)}}
+  @media(prefers-reduced-motion:reduce){#boot .ssp-orbit::before{animation:none}#boot{transition:none}}
+  @media(max-height:420px){#boot .ssp-orbit{height:76px;width:76px;margin-bottom:14px}#boot svg{width:44px}}
+</style>
+<div id="boot" lang="zh-CN" dir="ltr">
+  <div>
+    <div class="ssp-orbit" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="533.56 229.77 170.96 148.08">
+  <path fill="#fff" transform="matrix(1,0,0,-1,704.505,377.83454)" d="M0 0-17.498 30.308-22.609 21.455-67.042 47.107-72.766 43.802-72.767 43.803-99.925 28.119-89.11 21.881-110.744 21.876-135.829 7.39-35.06 7.395-70.969 28.126-67.053 30.387-29.853 8.909-34.997 0Z"/>
+  <path fill="#fff" transform="matrix(1,0,0,-1,607.879,336.6704)" d="M0 0H.002L-.002 31.362-10.811 25.116 .002 43.854-.002 72.821-50.383-14.451-14.474 6.281V1.76L-51.693-19.729-56.817-10.853-74.315-41.16H-39.318L-44.449-32.273 0-6.609Z"/>
+  <path fill="#b7d450" transform="matrix(1,0,0,-1,626.2775,303.06303)" d="M0 0 .001 13.493 11.685-6.744ZM1.731 42.977H10.267L-7.231 73.285-24.729 42.977H-14.485L-14.486-37.96 0-29.596 .001-16.727 54.293-48.072Z"/>
+</svg></div>
+    <strong>SSP 运动表现</strong>
+    <span data-message role="status">正在打开训练界面</span>
+    <small aria-hidden="true"></small>
+    <div data-retry><button type="button" hidden>重新加载</button></div>
+  </div>
+</div>
+
+<div id="root"></div>
+</body>
+</html>

@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /api/
+Disallow: /exercise-media/
+Disallow: /running-world/
