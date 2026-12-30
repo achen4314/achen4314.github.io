@@ -1,0 +1,1 @@
+import{Cu as e,Sv as t,db as n,l_ as r}from"./foundation-DuQdsqGW.js";async function i(i,{store:a=n,fetch:o=e}={}){let s=[];for(let e of[...t(i),...r(i)])try{if(await a.has(e.m.hash))continue;await o(e.m.hash,{mime:e.m.mime,size:e.m.size}),s.push(e.m.hash)}catch{}return s}export{i as ensureSoundFiles};

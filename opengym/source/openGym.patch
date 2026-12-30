@@ -3991,10 +3991,10 @@ index ebb0e805dfbc6d1febf294eb8e3decb703f2280a..839c1cb1debcd6d68182bf129e9de765
  | [Sister apps](dev/SISTER_APPS.md) | openNutrition and openRunning: the read-only link, activities (runs, matches) and the pairing contract |
 diff --git a/docs/SSP-TEAM.md b/docs/SSP-TEAM.md
 new file mode 100644
-index 0000000000000000000000000000000000000000..1da0f2d634bfa502e71472ef62e599d11ec2fd8c
+index 0000000000000000000000000000000000000000..9e4e49cc144087042118efc87559cd96e5eb6584
 --- /dev/null
 +++ b/docs/SSP-TEAM.md
-@@ -0,0 +1,37 @@
+@@ -0,0 +1,43 @@
 +# SSP 团队训练与排课
 +
 +适用于训练团队内部非商业试用。原 openGym 的自由训练、每周计划、轮转计划、个人历史、动作库和训练趋势继续独立使用。排课清单不会覆盖个人计划。
@@ -4009,6 +4009,12 @@ index 0000000000000000000000000000000000000000..1da0f2d634bfa502e71472ef62e599d1
 +6. 学员在「我的任务」打开课次，从这节课启动训练，实际做完再逐组勾选，结束并保存。由自由训练创建的同名动作不能替代课次实绩。训练未同步时在原设备联网同步再交回。可填写整课 RPE、疼痛和留言，主动跳过时记录原因。
 +7. 教练在待检查列表核对计划、实际、反馈，选择通过或说明退回原因。学员可补充后重新交回。检查后修改原始实绩会提示复核。查看版本与操作记录可追溯调整。更改未来课次、归档成员或取消课程均不删除已有训练。
 +8. 速度和动作质量需要另行关联。学员到「训练趋势」选中这次训练的具体工作组，关联分析，再选中相应教练并明确共享摘要。教练在课次详情核对组别，从「同重量对比」进入趋势。只看到了重量、次数时，先检查动作、组次和单独共享状态。点「对比本组同重量」直接定位已分享的工作组。重复测量时按侧别分别选最新速度和最新动作结果，时间可能不同。原始视频留在分析设备。
++
++## 换网络或在新窗口打开
++
++直接打开排课或任务链接时，先等「正在确认团队权限」完成。权限尚未确认时不会读取学员名单。若网络中断，登录页可点「重新加载登录方式」，主页与任务页可点「重新确认团队权限」。临时断网后页面会尝试重新读取设置，不会重复注册、登录或下发。已选择的界面语言会保留。
++
++工作台提示已暂停自动刷新时，请在网络恢复后点「手动刷新」。如果提示请求频繁，按界面显示的时间再试。两个窗口改到同一份草稿时，先看最新版本，需要保留自己的编辑可选「保留为新副本」，核对接收人与日期后再下发。
 +
 +## 训练数据和取值
 +
@@ -4506,7 +4512,7 @@ index 8cdd4b11aa73bfe0683cc55866614ad4aab6dc2a..8743df11bc65cebe632fa2b3cf9ccebd
      "react-dom": "^19.3.1",
      "react-router-dom": "^7.18.4",
 diff --git a/frontend/public/sw.js b/frontend/public/sw.js
-index a023ab31b95b2b092b5754b5d81e5073c6c218c4..e9040432bf357ef0ad0bbb41946416fa1ccec1ed 100644
+index a023ab31b95b2b092b5754b5d81e5073c6c218c4..b951137daac94f381a799cd0a0edb228afbf4a12 100644
 --- a/frontend/public/sw.js
 +++ b/frontend/public/sw.js
 @@ -5,6 +5,7 @@
@@ -4528,7 +4534,7 @@ index a023ab31b95b2b092b5754b5d81e5073c6c218c4..e9040432bf357ef0ad0bbb41946416fa
    // Whatever came back is not the shell: the server was restarting mid-deploy (5xx), or the
    // request was answered by something else after a redirect — an auth proxy in front (Authelia,
    // Cloudflare Access; docs/SELF_HOSTING.md) sends its login page once the session there expires.
-@@ -69,19 +72,29 @@ async function precache() {
+@@ -69,19 +72,31 @@ async function precache() {
    // worse than nothing cached at all —
    // the install would report success and then sweep the build that still worked.
    await Promise.all(code.map(async u => {
@@ -4547,7 +4553,9 @@ index a023ab31b95b2b092b5754b5d81e5073c6c218c4..e9040432bf357ef0ad0bbb41946416fa
 +  const load = async u => {
      try {
 -      const r = await fetch(u, { cache: 'no-cache' })
-+      const r = await fetch(u, { cache: HOSTED_SSP && isHashedAsset(u) ? 'force-cache' : 'no-cache' })
++      const options = { cache: HOSTED_SSP && isHashedAsset(u) ? 'force-cache' : 'no-cache' }
++      if (HOSTED_SSP) options.priority = 'low'
++      const r = await fetch(u, options)
        if (r.ok && !r.redirected) await c.put(u, r)
      } catch { /* fetched on demand instead */ }
 -  }))
@@ -4555,14 +4563,14 @@ index a023ab31b95b2b092b5754b5d81e5073c6c218c4..e9040432bf357ef0ad0bbb41946416fa
 +  // Leave room for the live dashboard and login while warming the other
 +  // screens. A weak link can otherwise have 100+ modules in flight at once.
 +  if (HOSTED_SSP) {
-+    await Promise.all(Array.from({ length: Math.min(6, pending.length) }, async () => {
++    await Promise.all(Array.from({ length: Math.min(3, pending.length) }, async () => {
 +      while (pending.length) await load(pending.shift())
 +    }))
 +  } else await Promise.all(pending.map(load))
    // The shell goes in last, so activate's guard — an index.html in THIS build's cache — means the
    // whole shell is there rather than just its first file.
    await c.put('index.html', new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } }))
-@@ -100,7 +113,10 @@ self.addEventListener('activate', e => {
+@@ -100,7 +115,10 @@ self.addEventListener('activate', e => {
      if (await c.match('index.html')) {
        // DEVICE_CACHE holds this browser's device id (the push re-register below needs it): not a
        // build, so an update never sweeps it.
@@ -4574,7 +4582,7 @@ index a023ab31b95b2b092b5754b5d81e5073c6c218c4..e9040432bf357ef0ad0bbb41946416fa
        // A build from before MEDIA existed kept its media in its own cache: move it across first,
        // so the first update to this worker does not cost what the device already had offline.
        await Promise.all(old.map(k => adoptMedia(k).catch(() => {})))
-@@ -267,6 +283,7 @@ const cacheFirst = e => caches.match(e.request, { ignoreSearch: true }).then(hit
+@@ -267,6 +285,7 @@ const cacheFirst = e => caches.match(e.request, { ignoreSearch: true }).then(hit
  self.addEventListener('fetch', e => {
    const url = new URL(e.request.url)
    if (e.request.method !== 'GET' || url.origin !== location.origin) return
@@ -5234,18 +5242,19 @@ index b3faadb933c88316f57bca53b8f2f36add3b85a0..6bb2a7c03611f452ed3dd00cf5c26539
      .replace("'__LAZY__'", () => JSON.stringify(JSON.stringify(lazy)))
  }
 diff --git a/frontend/src/App.jsx b/frontend/src/App.jsx
-index 46819a9ff692ca12bb89c94f2ca59ef0eb938506..e3980fc53b4ee62202928b262e89441df4f7f752 100644
+index 46819a9ff692ca12bb89c94f2ca59ef0eb938506..6c8606309af200e71dda8dc874d3532757b1cf2f 100644
 --- a/frontend/src/App.jsx
 +++ b/frontend/src/App.jsx
-@@ -66,6 +66,7 @@ import SyncBanner from './components/SyncBanner.jsx'
+@@ -66,6 +66,8 @@ import SyncBanner from './components/SyncBanner.jsx'
  import RestTimer from './components/RestTimer.jsx'
  import TimerFlash from './components/TimerFlash.jsx'
  import { SeasonalLayer } from './components/Seasonal.jsx'
 +import { SSPFall } from './ssp/Brand.jsx'
++import { AccountRecovery } from './ssp/AccountRecovery.jsx'
  import { WrappedLayer } from './components/WrappedEntry.jsx'
  import { openDeviceLinkRedeem } from './components/Passkeys.jsx'
  import { useAnimPacksBoot, useAnimOffer } from './components/Animations.jsx'
-@@ -78,6 +79,7 @@ import Home from './views/Home.jsx'
+@@ -78,6 +80,7 @@ import Home from './views/Home.jsx'
  import { tintCss } from './lib/streak-icons.js'
  import Plan from './views/Plan.jsx'
  import Workout from './views/Workout.jsx'
@@ -5253,7 +5262,7 @@ index 46819a9ff692ca12bb89c94f2ca59ef0eb938506..e3980fc53b4ee62202928b262e89441d
 
  // Screens most sessions never open (the Coach, the admin dashboard, photos, measurements, the
  // balance check) are their own chunks rather than part of the code every start parses: ~200 KB
-@@ -86,13 +88,9 @@ import Workout from './views/Workout.jsx'
+@@ -86,13 +89,9 @@ import Workout from './views/Workout.jsx'
  // in the same frame, as before; only a tap within the first moments can see one empty frame.
  const views = []
  function lazyView(load) {
@@ -5270,19 +5279,20 @@ index 46819a9ff692ca12bb89c94f2ca59ef0eb938506..e3980fc53b4ee62202928b262e89441d
  }
  const Admin = lazyView(() => import('./views/Admin.jsx'))
  const CoachChat = lazyView(() => import('./views/CoachChat.jsx'))
-@@ -107,6 +105,11 @@ const Journal = lazyView(() => import('./views/Journal.jsx'))
+@@ -107,6 +106,12 @@ const Journal = lazyView(() => import('./views/Journal.jsx'))
  const ProgressPhotos = lazyView(() => import('./views/ProgressPhotos.jsx'))
  // The trainer dashboard (docs/TRAINERS.md): only for sessions that train someone or lead a gym.
  const Trainer = lazyView(() => import('./views/Trainer.jsx'))
 +const TeamDesk = import.meta.env.VITE_RUNNING_WORLD === '1' && import.meta.env.VITE_SSP_PAGES !== '1'
 +  ? lazyView(() => import('./ssp/team/TeamDesk.jsx')) : null
++const Lab = import.meta.env.VITE_RUNNING_WORLD === '1' ? lazyView(() => import('./ssp/lab/Lab.jsx')) : null
 +const Analysis = import.meta.env.VITE_RUNNING_WORLD === '1' ? lazyView(() => import('./views/Analysis.jsx')) : null
 +const TrainingTrends = import.meta.env.VITE_RUNNING_WORLD === '1' ? lazyView(() => import('./views/TrainingTrends.jsx')) : null
 +const TeamDemo = import.meta.env.VITE_RUNNING_WORLD === '1' ? lazyView(() => import('./ssp/team/TeamDemo.jsx')) : null
  // The tabs and screens past Home (Stats, History, the Library, Settings, ...) as well: a start
  // only needs Home, and these are fetched right behind it the same way.
  const CheckIn = lazyView(() => import('./views/CheckIn.jsx'))
-@@ -125,6 +128,10 @@ const loadTour = () => import('./components/Tour.jsx')
+@@ -125,6 +130,10 @@ const loadTour = () => import('./components/Tour.jsx')
  const Tour = lazy(loadTour)
  let viewsPrefetched = false
  const prefetchViews = () => {
@@ -5293,7 +5303,7 @@ index 46819a9ff692ca12bb89c94f2ca59ef0eb938506..e3980fc53b4ee62202928b262e89441d
    if (viewsPrefetched) return
    viewsPrefetched = true
    const run = () => { for (const f of views) f().catch(() => {}) }
-@@ -147,7 +154,9 @@ function applyPrefs(theme, accent) {
+@@ -147,7 +156,9 @@ function applyPrefs(theme, accent) {
    de.dataset.theme = resolveTheme(theme)
    applyAccent(de, accent, de.dataset.theme)
    const meta = document.querySelector('meta[name="theme-color"]')
@@ -5304,7 +5314,26 @@ index 46819a9ff692ca12bb89c94f2ca59ef0eb938506..e3980fc53b4ee62202928b262e89441d
    if (MOBILE) { setSystemBarsLight(de.dataset.theme === 'light'); setSystemAccent(accent) }
  }
 
-@@ -372,13 +381,19 @@ function Shell() {
+@@ -155,7 +166,7 @@ function Shell() {
+   const navigate = useNavigate()
+   const loc = useLocation()
+   const navType = useNavigationType()
+-  const { S, user, ready } = useStore()
++  const { S, user, ready, loadConfig, configRetryable } = useStore()
+   // iOS: whether timer sounds get past the ring/silent switch (Settings → Sounds). Page-level,
+   // so it is applied here on load and on change rather than at each beep.
+   useEffect(() => { setPlayOnSilent(!!S.soundOnSilent) }, [S.soundOnSilent])
+@@ -252,7 +263,8 @@ function Shell() {
+   // A profile that never picked a language follows the instance default or the browser (#303) —
+   // worked out here, on this device, and never written into the synced state (lib/default-lang.js).
+   const config = useStore(s => s.config)
+-  const lang = effectiveLang(S, config)
++  const firstLang = TrainingTrends && !user && !isGuest && !MOBILE ? 'zh' : undefined
++  const lang = effectiveLang(S, config, undefined, firstLang)
+   useEffect(() => { setLang(lang, S.enParens?.[baseLang(lang)] ?? true, S.enOnly?.[baseLang(lang)] === true) }, [lang, S.enParens, S.enOnly])
+   // Same shape as the language: a module-level display setting, pushed when it changes (#139).
+   // The profile's weight step (Settings → Weight step, lib/weight-step.js) stands in for each lift's
+@@ -372,13 +384,19 @@ function Shell() {
    // brings it back. Finishing stays in the workout's own header and list, not in a bottom button
    // (owner, 2026-10-14: the bottom Complete / Finish button of #563 is gone again).
    const inWorkout = loc.pathname === '/workout' && !!S.active
@@ -5327,7 +5356,7 @@ index 46819a9ff692ca12bb89c94f2ca59ef0eb938506..e3980fc53b4ee62202928b262e89441d
 
    const authed = user || isGuest
    // The first setup is through (sign-in or "Use on this device", and the phone's permission
-@@ -388,13 +403,16 @@ function Shell() {
+@@ -388,13 +406,16 @@ function Shell() {
    // after a tap, and only once the copy is the account's own.
    const tour = useTour()
    const setupDone = authed && ready && !needsMobileOnboarding && !permSteps
@@ -5345,13 +5374,13 @@ index 46819a9ff692ca12bb89c94f2ca59ef0eb938506..e3980fc53b4ee62202928b262e89441d
    // The boot screen in index.html covers the start; it goes once there is something to show.
    useEffect(() => { if (ready || authed) hideBoot() }, [ready, authed])
    if (!ready && !authed) return (
-@@ -405,9 +423,18 @@ function Shell() {
+@@ -405,9 +426,18 @@ function Shell() {
      </div>
    )
 
 -  const view = l => (!authed ? <Login /> : needsMobileOnboarding ? <MobileOnboarding /> : permSteps ? <PermissionSteps /> : (
 +  // The self-contained example needs no login, guest profile or write to storage.
-+  const view = l => (TeamDemo && l.pathname === '/team/demo' ? <TeamDemo /> :
++  const view = l => (Lab && l.pathname === '/lab' ? <Lab /> : TeamDemo && l.pathname === '/team/demo' ? <TeamDemo /> :
 +    !authed ? TrainingTrends && ['/home/demo', '/trends/demo'].includes(l.pathname)
 +    ? <TrainingTrends demo home={l.pathname === '/home/demo'} /> : <Login destination={TrainingTrends && l.state?.sspPreview ? l.pathname + l.search : null} />
 +    : needsMobileOnboarding ? <MobileOnboarding /> : permSteps ? <PermissionSteps /> : (
@@ -5365,7 +5394,7 @@ index 46819a9ff692ca12bb89c94f2ca59ef0eb938506..e3980fc53b4ee62202928b262e89441d
        {/* A module switched off (Settings → Modules, lib/modules.js) takes its screens with it: the
            route falls through to the catch-all redirect below. The data stays where it is. */}
        {isOn(S, 'checkin') && <Route path="/checkin" element={<CheckIn />} />}
-@@ -444,6 +471,8 @@ function Shell() {
+@@ -444,6 +474,8 @@ function Shell() {
        <Route path="/admin" element={user?.admin ? <Admin /> : ready ? <Navigate to="/home" replace /> : null} />
        {/* The dashboard decides for itself once the config is in, so a deep link survives the boot. */}
        {user && <Route path="/trainer" element={<Trainer />} />}
@@ -5374,17 +5403,20 @@ index 46819a9ff692ca12bb89c94f2ca59ef0eb938506..e3980fc53b4ee62202928b262e89441d
        {user && <Route path="/trainer/m/:id" element={<Trainer />} />}
        <Route path="*" element={<Navigate to="/home" replace />} />
      </Routes>
-@@ -457,7 +486,8 @@ function Shell() {
+@@ -457,7 +489,11 @@ function Shell() {
            is under way the page it goes back to sits underneath (Page `under`), and as the swipe
            lands it simply stays: same key, same parent, so React keeps it instead of mounting
            the route again. */}
 -      <div id="app">
 +      {(inTrends || (authed && sspHome)) && <SSPFall backdrop />}
 +      <div id="app" className={inTrends ? 'tt-shell' : undefined}>
++        {TrainingTrends && ready && user && !config && !MOBILE && !offlineBuild() &&
++          ['/home', '/trainer'].includes(loc.pathname) &&
++          <div className="narrow"><AccountRecovery team load={loadConfig} retryable={configRetryable} /></div>}
          <Page key={loc.pathname} loc={loc} render={view} motion={pageMotion(pathRef.current, loc.pathname, navType)} />
          {showPreview && <Page key={preview} loc={previewLoc(preview)} render={view} under scrollY={scrollPositions.get(preview) || 0} />}
        </div>
-@@ -465,7 +495,7 @@ function Shell() {
+@@ -465,7 +501,7 @@ function Shell() {
            would ride along with the page for the length of it. Decides for itself when to show —
            including on the sign-in screen, when the server has just ended the session. */}
        <SyncBanner />
@@ -5393,7 +5425,7 @@ index 46819a9ff692ca12bb89c94f2ca59ef0eb938506..e3980fc53b4ee62202928b262e89441d
        {!noTabs && authed && <ScrollTopButton off={loc.pathname === '/workout'} path={loc.pathname} />}
        <RestTimer />
        {/* A circuit's clock, the whole screen (lib/circuit.js): opened from its card in the workout. */}
-@@ -476,7 +506,8 @@ function Shell() {
+@@ -476,7 +512,8 @@ function Shell() {
        {tour && authed && <Suspense fallback={null}><Tour /></Suspense>}
        {/* Seasonal decoration (lib/seasonal.js): nothing, and nothing loaded, out of season. Never
            over a running workout or the first-launch screens. */}
@@ -5403,7 +5435,7 @@ index 46819a9ff692ca12bb89c94f2ca59ef0eb938506..e3980fc53b4ee62202928b262e89441d
        {/* Your year in openGym (components/WrappedEntry.jsx): nothing loaded until it is opened. */}
        {authed && isOn(S, 'motivation') && <WrappedLayer ready={setupDone} />}
      </>
-@@ -515,7 +546,6 @@ export default function App() {
+@@ -515,7 +552,6 @@ export default function App() {
    const boot = useStore(s => s.boot)
    const ready = useStore(s => s.ready)
    useEffect(() => { boot() }, [boot])
@@ -6750,10 +6782,10 @@ index 0000000000000000000000000000000000000000..7bceecbc632475af953360cad03c97a2
 +}
 diff --git a/frontend/src/components/RunningWorldEntry.jsx b/frontend/src/components/RunningWorldEntry.jsx
 new file mode 100644
-index 0000000000000000000000000000000000000000..8db45073ffacae3f5ced89d0d80ebae9f7f8bc4a
+index 0000000000000000000000000000000000000000..a3c42ecfd27d776e5819782426853fbf62f3af9a
 --- /dev/null
 +++ b/frontend/src/components/RunningWorldEntry.jsx
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,79 @@
 +import { useEffect, useState } from 'react'
 +import { useNavigate } from 'react-router-dom'
 +import { useStore } from '../store/useStore.js'
@@ -6785,6 +6817,9 @@ index 0000000000000000000000000000000000000000..8db45073ffacae3f5ced89d0d80ebae9
 +      </button>)}</div>
 +    <button type="button" className="rw-trend-entry" onClick={() => open('/trends')}>
 +      <Icon name="chartLine" /><strong>训练趋势</strong><span>重量、次数、速度与动作质量</span><Icon name="chevronRight" />
++    </button>
++    <button type="button" className="rw-trend-entry" onClick={() => open('/lab')}>
++      <Icon name="gauge" /><strong>运动实验室</strong><span>跳跃、冲刺、变向与负荷曲线</span><Icon name="chevronRight" />
 +    </button>
 +    {!preview && <CoachAccess />}
 +  </section>
@@ -8846,6 +8881,54 @@ index 0000000000000000000000000000000000000000..492a97e8dc22b705e59b5ce942d74fdb
 +    return { error: '还没识别出动作或重量。可以点下面的动作，或输入「卧推 80 公斤」。' }
 +  return { exercise: chosen?.id, weight, unit, mode, metric, sameReps, sameOrder }
 +}
+diff --git a/frontend/src/lib/default-lang.effective.test.js b/frontend/src/lib/default-lang.effective.test.js
+index d997b0bb52100d129a5e07872e4fc880b3716757..fd30fab617d2e23942aaf4677fd8c384d8eeb305 100644
+--- a/frontend/src/lib/default-lang.effective.test.js
++++ b/frontend/src/lib/default-lang.effective.test.js
+@@ -10,6 +10,17 @@ const auto = { lang: 'en', langAuto: true }
+ beforeEach(() => localStorage.clear())
+
+ describe('effectiveLang', () => {
++  it('scopes the sign-in fallback to a first visit and leaves preferences intact', () => {
++    expect(effectiveLang(auto, null, ['en'], 'zh')).toBe('zh')
++    expect(effectiveLang(auto, null, ['en'], 'unknown')).toBe('en')
++    expect(effectiveLang({ lang: 'fr' }, null, [], 'zh')).toBe('fr')
++    expect(effectiveLang(auto, { default_lang: 'es' }, [], 'zh')).toBe('es')
++    expect(localStorage.getItem('gym_default_lang')).toBeNull()
++    rememberDefaultLang({ default_lang: 'it' })
++    expect(effectiveLang(auto, null, [], 'zh')).toBe('it')
++    rememberLangPick('de')
++    expect(effectiveLang(auto, null, [], 'zh')).toBe('de')
++  })
+   it('keeps a language somebody picked, whatever the instance or browser say', () => {
+     expect(effectiveLang({ lang: 'de' }, { default_lang: 'fr' }, ['it'])).toBe('de')
+     expect(effectiveLang({ lang: 'en' }, { default_lang: 'fr' }, ['it'])).toBe('en')
+diff --git a/frontend/src/lib/default-lang.js b/frontend/src/lib/default-lang.js
+index ce8978a4eca1786288d2880df5f2a6b8080e5cd1..f62c291d42484c016b86d0f8f719955cde2dd2c4 100644
+--- a/frontend/src/lib/default-lang.js
++++ b/frontend/src/lib/default-lang.js
+@@ -66,9 +66,10 @@ export function langPick() {
+ /**
+  * The language to show this copy in, on this device: its own `lang`, or for a copy that never
+  * picked one, what autoLang says. Before the config is in, the default this device last saw
+- * stands in for it; with none seen yet the copy's stored language is used unchanged.
++ * stands in for it. A branded sign-in screen can provide a first-visit fallback before
++ * any default is known. Never persist that fallback or override a choice.
+  */
+-export function effectiveLang(S, config, navLangs = browserLangs()) {
++export function effectiveLang(S, config, navLangs = browserLangs(), firstVisit) {
+   const own = (S && typeof S.lang === 'string' && S.lang) || 'en'
+   if (!S || S.langAuto !== true) return own
+   const pick = langPick()
+@@ -76,7 +77,7 @@ export function effectiveLang(S, config, navLangs = browserLangs()) {
+   let cfg = config
+   if (!cfg) {
+     const seen = cachedDefaultLang()
+-    if (seen === null) return own
++    if (seen === null) return matchLocale(firstVisit) || own
+     cfg = { default_lang: seen }
+   }
+   return autoLang(S, cfg, navLangs) || own
 diff --git a/frontend/src/lib/edge-swipe-back.js b/frontend/src/lib/edge-swipe-back.js
 index 739e41258b800c3b1683b5f158979f799988cf6d..ac6fe4ea4f389917deb52502a0d8f826285d42eb 100644
 --- a/frontend/src/lib/edge-swipe-back.js
@@ -10610,10 +10693,10 @@ index 35df4b4c89cddedf4bad9bc9be27247e00c3cd6e..0ecca3a384ef19309634cbab4efc21c8
      case 'grant.end': return e.actor?.kind === 'self' ? t('You ended the connection with {0}', who(e.peer)) : t('{0} ended the connection', who(e.actor))
      case 'gym.lead': return t('You joined {0}', who(e.peer))
 diff --git a/frontend/src/lib/sw-lazy.test.js b/frontend/src/lib/sw-lazy.test.js
-index 60f601ed71df7001d081528ea279c1762af66481..956866f12921603af8c3afc55ab72fa4cc63f56b 100644
+index 60f601ed71df7001d081528ea279c1762af66481..865cddfc6d38b9654c7645a91350a82218428025 100644
 --- a/frontend/src/lib/sw-lazy.test.js
 +++ b/frontend/src/lib/sw-lazy.test.js
-@@ -55,6 +55,61 @@ describe('the worker keeps the on-demand code too', () => {
+@@ -55,6 +55,64 @@ describe('the worker keeps the on-demand code too', () => {
      expect(asked).toEqual(['index.html', './assets/index-new.js'])
    })
 
@@ -10645,8 +10728,10 @@ index 60f601ed71df7001d081528ea279c1762af66481..956866f12921603af8c3afc55ab72fa4
 +    for (let i = 0; i < 16; i++) lazy.push('./assets/chunk-' + i + '.js')
 +    const sw = stampSw(source, { stamp: 'hosted', lazy, hostedSSP: true })
 +    let pending = 0, peak = 0
-+    const cache = await install(sw, async path => {
++    const background = []
++    const cache = await install(sw, async (path, options) => {
 +      if (path === './') return ok(shell)
++      if (options.priority === 'low') background.push(path)
 +      peak = Math.max(peak, ++pending)
 +      await Promise.resolve()
 +      pending--
@@ -10654,7 +10739,8 @@ index 60f601ed71df7001d081528ea279c1762af66481..956866f12921603af8c3afc55ab72fa4
 +      return ok('')
 +    })
 +    expect(peak).toBeGreaterThan(1)
-+    expect(peak).toBeLessThanOrEqual(6)
++    expect(peak).toBeLessThanOrEqual(3)
++    expect(background.sort()).toEqual([...lazy].sort())
 +    expect([...cache.keys()].sort()).toEqual(['index.html', './assets/index-new.js', ...lazy.filter(u => !u.endsWith('chunk-4.js'))].sort())
 +  })
 +
@@ -10675,7 +10761,7 @@ index 60f601ed71df7001d081528ea279c1762af66481..956866f12921603af8c3afc55ab72fa4
    it('the build lists code and styles, not the language packs (but the English steps)', () => {
      const chunk = (...moduleIds) => ({ type: 'chunk', moduleIds })
      const bundle = {
-@@ -75,10 +130,11 @@ describe('the worker keeps the on-demand code too', () => {
+@@ -75,10 +133,11 @@ describe('the worker keeps the on-demand code too', () => {
 
    it('the build stamps the worker with both', () => {
      const vite = readFileSync(fileURLToPath(new URL('../../vite.config.js', import.meta.url)), 'utf8')
@@ -11647,6 +11733,141 @@ index 24b141714197b596bd44682def9f628b894fb04b..002865d2369a983529ed7bd6743db2e5
      {/* Circuits, AMRAPs, EMOMs and intervals: the score and the round times (lib/circuit.js). */}
      <CircuitResults w={w} />
      {grouped ? groups.map(g => {
+diff --git a/frontend/src/ssp/AccountRecovery.jsx b/frontend/src/ssp/AccountRecovery.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..8130c8b49c13a8c5d691ade76675cbf89b9319dc
+--- /dev/null
++++ b/frontend/src/ssp/AccountRecovery.jsx
+@@ -0,0 +1,50 @@
++import { useCallback, useEffect, useRef, useState } from 'react'
++
++// Only mounted after boot failed to read the public sign-in options. loadConfig
++// coalesces simultaneous requests from this view and the registration sheet.
++export function AccountRecovery({ load, retryable, team = false }) {
++  const [offline, setOffline] = useState(() => navigator.onLine === false)
++  const [pending, setPending] = useState(false)
++  const mounted = useRef(false)
++  const tried = useRef(false)
++  const reading = useRef(false)
++  const retry = useCallback(async () => {
++    if (reading.current) return
++    tried.current = true
++    reading.current = true
++    setPending(true)
++    try { await load() }
++    finally {
++      reading.current = false
++      if (mounted.current) setPending(false)
++    }
++  }, [load])
++  useEffect(() => {
++    mounted.current = true
++    const reconnect = () => {
++      setOffline(false)
++      if (retryable) retry()
++    }
++    const disconnect = () => setOffline(true)
++    window.addEventListener('online', reconnect)
++    window.addEventListener('offline', disconnect)
++    const timer = setTimeout(() => {
++      if (!tried.current && retryable && navigator.onLine !== false) retry()
++    }, 1200)
++    return () => {
++      mounted.current = false
++      window.removeEventListener('online', reconnect)
++      window.removeEventListener('offline', disconnect)
++      clearTimeout(timer)
++    }
++  }, [retry, retryable])
++
++  const options = team ? '团队权限' : '登录方式'
++  return <div className="card small ssp-account-recovery">
++    <span role="status">{offline ? '网络已断开，请联网后重试。' : pending
++      ? '正在重新确认' + options + '…' : options + '暂未加载完整，请检查网络后重试。'}</span>
++    <button type="button" className="btn tinted" disabled={pending} onClick={retry}>
++      {pending ? '正在连接…' : team ? '重新确认团队权限' : '重新加载登录方式'}
++    </button>
++  </div>
++}
+diff --git a/frontend/src/ssp/AccountRecovery.test.jsx b/frontend/src/ssp/AccountRecovery.test.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..e3d9c39c83c6a20b871d41d4ece2136963b3bc96
+--- /dev/null
++++ b/frontend/src/ssp/AccountRecovery.test.jsx
+@@ -0,0 +1,73 @@
++// @vitest-environment happy-dom
++import React, { act, StrictMode } from 'react'
++import { createRoot } from 'react-dom/client'
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
++import { AccountRecovery } from './AccountRecovery.jsx'
++
++globalThis.IS_REACT_ACT_ENVIRONMENT = true
++let root, host, online
++const render = (load, retryable = true) => act(() => {
++  root.render(<StrictMode><AccountRecovery load={load} retryable={retryable} /></StrictMode>)
++})
++const button = () => host.querySelector('button')
++beforeEach(() => {
++  vi.useFakeTimers()
++  online = true
++  vi.spyOn(window.navigator, 'onLine', 'get').mockImplementation(() => online)
++  host = document.body.appendChild(document.createElement('div'))
++  root = createRoot(host)
++})
++afterEach(() => {
++  act(() => root.unmount())
++  host.remove()
++  vi.restoreAllMocks()
++  vi.useRealTimers()
++})
++
++describe('SSP account options on a weak link', () => {
++  it('tries once after boot, retains a manual retry, and stops on leaving the screen', async () => {
++    const load = vi.fn().mockResolvedValue(null)
++    render(load)
++    await act(() => vi.advanceTimersByTimeAsync(30000))
++    expect(load).toHaveBeenCalledTimes(1)
++    await act(async () => { button().click() })
++    expect(load).toHaveBeenCalledTimes(2)
++    act(() => { root.render(null) })
++    window.dispatchEvent(new Event('online'))
++    expect(load).toHaveBeenCalledTimes(2)
++  })
++
++  it('can recover on reconnection and coalesces taps with the pending read', async () => {
++    let finish
++    online = false
++    const load = vi.fn(() => new Promise(resolve => { finish = resolve }))
++    render(load)
++    await act(() => vi.advanceTimersByTimeAsync(2000))
++    expect(load).not.toHaveBeenCalled()
++    expect(host.textContent).toContain('网络已断开')
++    online = true
++    act(() => {
++      window.dispatchEvent(new Event('online'))
++      window.dispatchEvent(new Event('online'))
++      button().click()
++    })
++    expect(button().disabled).toBe(true)
++    expect(load).toHaveBeenCalledTimes(1)
++    await act(async () => { finish(null) })
++    expect(button().disabled).toBe(false)
++    act(() => { window.dispatchEvent(new Event('offline')) })
++    expect(host.textContent).toContain('网络已断开')
++  })
++
++  it('does not add a delayed request after a manual attempt or after a refusal', async () => {
++    const load = vi.fn().mockResolvedValue(null)
++    render(load, false)
++    window.dispatchEvent(new Event('online'))
++    await act(() => vi.advanceTimersByTimeAsync(1500))
++    expect(load).not.toHaveBeenCalled()
++    await act(async () => { button().click() })
++    render(load)
++    await act(() => vi.advanceTimersByTimeAsync(1500))
++    expect(load).toHaveBeenCalledTimes(1)
++  })
++})
 diff --git a/frontend/src/ssp/Brand.jsx b/frontend/src/ssp/Brand.jsx
 new file mode 100644
 index 0000000000000000000000000000000000000000..e3addcc5deb4b1e26f21454aaa1087fb16830829
@@ -12064,10 +12285,10 @@ index 0000000000000000000000000000000000000000..6d66d104d8f9a697d8d56e3082db470d
 +})
 diff --git a/frontend/src/ssp/brand.css b/frontend/src/ssp/brand.css
 new file mode 100644
-index 0000000000000000000000000000000000000000..4ca92052766c8b2e439763f50d68c2ca38c996a6
+index 0000000000000000000000000000000000000000..ab27d998e4b9050b4a703f75aa4c96d6a6f01d13
 --- /dev/null
 +++ b/frontend/src/ssp/brand.css
-@@ -0,0 +1,217 @@
+@@ -0,0 +1,219 @@
 +/* SSP identity, electronic colour values from p.4. The preset keeps its original
 +   key. An account's explicitly chosen custom colour is left intact. */
 +:root.ssp{
@@ -12100,6 +12321,8 @@ index 0000000000000000000000000000000000000000..4ca92052766c8b2e439763f50d68c2ca
 +.ssp-opt p{font-size:.875rem;color:var(--label-2);line-height:1.65;margin:6px 0 12px}
 +.ssp .ssp-login{width:min(100%,427px);margin:0 auto;justify-content:center;padding-block:26px;min-height:calc(100svh - 60px)}
 +.ssp .ssp-login>.btn:not(.ghost){min-height:51px;border-radius:16px}
++.ssp .ssp-account-recovery{display:grid;gap:10px;margin:0 0 16px;line-height:1.55}
++.ssp .ssp-account-recovery button{min-height:44px}
 +.ssp-welcome{
 +  position:relative;isolation:isolate;overflow:hidden;padding:34px 16px 16px;border-radius:30px;
 +  background:radial-gradient(ellipse at 47% 26%,#495a30,#263c30 43%,#162820 77%),var(--ssp-pine);
@@ -12285,6 +12508,691 @@ index 0000000000000000000000000000000000000000..4ca92052766c8b2e439763f50d68c2ca
 +.ssp-team-link>button:is(:focus-visible,:hover){border-color:var(--acc-ink)}
 +.tr-list>.ssp-team-link{margin-inline:12px}
 +@media(max-width:410px){.ssp-team-link>button{gap:6px;padding:10px}.ssp-team-link svg{width:20px}.ssp-team-link small{font-size:11px}}
+diff --git a/frontend/src/ssp/lab/AutoJump.jsx b/frontend/src/ssp/lab/AutoJump.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..bc5367db7c73bfa6d16091cbe720a1b6f672159c
+--- /dev/null
++++ b/frontend/src/ssp/lab/AutoJump.jsx
+@@ -0,0 +1,44 @@
++import {useEffect,useState,useRef} from 'react'
++import {loadEngine,scanVideo} from '../../lib/rw-engine.js'
++import {checkFrames} from '../../lib/running-world.ts'
++import {detect} from './detect.js'
++
++export default function AutoJump({file,select}){
++  const [busy,progress]=useState(''),[info,show]=useState(null),[error,fail]=useState('')
++  const task=useRef(null)
++  useEffect(()=>()=>task.current?.abort(),[])
++  async function scan(){
++    if(task.current)return
++    const controller=new AbortController(),signal=controller.signal
++    task.current=controller
++    fail('');show(null);progress('加载本机识别模型…')
++    let batch
++    try{
++      const rw=await loadEngine()
++      if(signal.aborted)return
++      batch=await scanVideo(rw,file,{mode:'move',turn:0},{signal,progress:(s,n)=>{
++        if(!signal.aborted)progress(s+' '+Math.round(100*Math.max(0,Math.min(1,n||0)))+'%')
++      }})
++      if(signal.aborted)return
++      const d=batch.data
++      if(d.crowded||d.segments.length!==1)throw Error('检测到多人或追踪中断，请截取单人连续片段')
++      checkFrames(d.segments[0])
++      const data=detect(d.segments[0])
++      show({...data,decoder:d.decoder,model:d.model||'Running World 4.2.7'})
++    }catch(e){if(!signal.aborted)fail(e.message||'无法分析，请手动标记')}
++    finally{
++      if(batch?.data?.url)URL.revokeObjectURL(batch.data.url)
++      if(task.current===controller){task.current=null;progress('')}
++    }
++  }
++  return <div className="lab-auto">
++    <strong>双脚腾空识别 · 实验版</strong>
++    <p>机位固定，单人全身入镜。片头站稳半秒，双脚、鞋尖与髋部连续可见。模型按最高 60 帧/秒抽样，首次需联网加载。请逐一复核候选时刻。</p>
++    {busy?<button onClick={()=>task.current?.abort()}>取消识别</button>:<button onClick={scan}>分析跳跃视频</button>}
++    <p role="status">{busy||error}</p>
++    {info&&<><p>{info.candidates.length} 次候选 · 典型帧间隔 {info.step} ms</p>
++    {info.candidates.map(({from,to,maxGap,samples},i)=><button key={i} onClick={()=>select(from,to,{from,to,maxGap,samples,model:info.model,decoder:info.decoder,detector:info.detectorVersion})}>
++      复核第 {i+1} 跳 · {from.toFixed(3)} – {to.toFixed(3)} s
++    </button>)}</>}
++  </div>
++}
+diff --git a/frontend/src/ssp/lab/BoundSets.jsx b/frontend/src/ssp/lab/BoundSets.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..73cf1d40dc6aa7afd006361724a0386ec571f2dc
+--- /dev/null
++++ b/frontend/src/ssp/lab/BoundSets.jsx
+@@ -0,0 +1,95 @@
++import {useEffect,useState} from 'react'
++import {useStore} from '../../store/useStore.js'
++import {personalTrends,differenceIssue} from '../../lib/training-trends.js'
++import {loadTitle,ordinal} from '../../lib/matched-load.js'
++import {exName} from '../../lib/trainer-api.js'
++import {checkOwner,readReport} from '../../lib/running-world-records.ts'
++import {validatedReps,boundRows,prior,sessionProfile,summarize} from './sets.js'
++
++const names={'0025':'杠铃卧推','0043':'杠铃深蹲','0032':'杠铃硬拉','0085':'罗马尼亚硬拉','1060':'杠铃臀推','0289':'哑铃卧推'}
++function Delta({row,prev}){
++  const delta=(a,b,n)=>((a>b?'+':'')+(a-b).toFixed(n))
++  const reason=differenceIssue(row,prev,'form')
++  return <article><strong>同负荷同次数 · 对照 {prev.d} {ordinal(prev,true)}</strong>
++    <p>向心均速 {prev.mean.toFixed(3)} → {row.mean.toFixed(3)} m/s（{delta(row.mean,prev.mean,3)}）</p>
++    <p>{reason?'动作指标未比较 · '+reason:'动作指标 '+prev.form.toFixed(1)+' → '+row.form.toFixed(1)+' '+row.formUnit+'（'+delta(row.form,prev.form,1)+'）'}</p>
++  </article>
++}
++function Analysis({row,rows,reps,apply}){
++  const [loss,limit]=useState(''),[target,goal]=useState('')
++  const summary=summarize(reps),prev=prior(rows,row)
++  const points=sessionProfile(rows,row)
++  const validLoss=Number(loss)>0&&Number(loss)<=100
++  const validSpeed=Number(target)>0&&Number(target)<=4
++  const complete=reps.length===row.reps
++  return <>
++    <p>{loadTitle(row)} × {row.reps} 次 · 识别 {reps.length} 次 · 引擎 {row.speedReport.engine}</p>
++    {!complete&&<p role="alert">识别次数与实绩不符。仅展示片段，不纳入组间对照。</p>}
++    <div className="lab-stats"><div>均速<strong>{summary.mean.toFixed(3)} <small>m/s</small></strong></div>
++    <div>末次损失<strong>{summary.loss.toFixed(1)}%</strong></div></div>
++    <div className="lab-row"><label>目标下限 m/s<input inputMode="decimal" placeholder="选填" value={target} onChange={e=>goal(e.target.value)}/></label>
++    <label>损失提醒 %<input inputMode="decimal" placeholder="选填" value={loss} onChange={e=>limit(e.target.value)}/></label></div>
++    {((loss&&!validLoss)||(target&&!validSpeed))&&<p role="alert">下限须大于 0 且不超过 4 m/s，损失提醒在 0 至 100% 之间且不含 0。</p>}
++    <p>每次损失相对截至当次最快速度。提醒只用于回顾本组。</p>
++    {reps.map((rep,i)=>{
++      const pct=summary.losses[i]
++      const slow=validSpeed&&rep.speed<Number(target)
++      const tired=validLoss&&pct+1e-9>=Number(loss)
++      return <div key={i} className="lab-rep">
++        <strong>{i+1}　{rep.speed.toFixed(3)} m/s</strong> · 损失 {pct.toFixed(1)}%
++        <div style={{height:7,marginBlock:5,borderRadius:6,width:100*rep.speed/summary.peak+'%',background:slow||tired?'#cc7920':'#2f9969'}}/>
++        <small>{(100*rep.distance).toFixed(1)} cm · {rep.seconds.toFixed(3)} s {slow&&' · 低于目标'}{tired&&' · 达到损失阈值'}</small>
++      </div>
++    })}
++    {prev?<Delta row={row} prev={prev}/>:<p>暂无同动作、负荷、侧别、组型、次数与引擎版本的更早完整记录。</p>}
++    {points.length>=3&&row.part==='set'&&complete&&<>
++      <p>本节训练有 {points.length} 个可比较的 kg 负荷，每个重量取最快一次。导入后可在下方检查和编辑。</p>
++      <button onClick={()=>apply(points)}>填入本次负荷曲线</button>
++    </>}
++  </>
++}
++export default function BoundSets({owner,apply}){
++  const workouts=useStore(s=>s.S.workouts),unit=useStore(s=>s.S.unit),customEx=useStore(s=>s.S.customEx)
++  const [rows,set]=useState([]),[err,fail]=useState(''),[busy,wait]=useState(true)
++  const [key,pick]=useState(''),[detail,show]=useState(null),[tick,refresh]=useState(0)
++  const row=rows.find(r=>r.key===key)
++  useEffect(()=>{
++    const c=new AbortController()
++    async function load(){
++      try{
++        wait(true);set([]);pick('');show(null);fail('')
++        checkOwner(owner)
++        const data=await personalTrends(owner,{workouts,unit,customEx},c.signal)
++        checkOwner(owner)
++        if(!c.signal.aborted)set(boundRows(data))
++      }catch{if(!c.signal.aborted)fail('本机报告暂不可用，请核对档案并刷新。')}
++      finally{if(!c.signal.aborted)wait(false)}
++    }
++    const reset=()=>{c.abort();set([]);pick('');show(null);refresh(x=>x+1)}
++    const changed=e=>{if(!e.key||['gym_owner','gym_guest','gym_user'].includes(e.key))reset()}
++    load()
++    window.addEventListener('storage',changed)
++    const verify=()=>{try{checkOwner(owner)}catch{reset()}}
++    window.addEventListener('focus',verify)
++    return ()=>{c.abort();window.removeEventListener('focus',verify);window.removeEventListener('storage',changed)}
++  },[owner,workouts,unit,customEx,tick])
++  useEffect(()=>{
++    if(!row)return
++    let live=true
++    readReport(owner,row.speedReport.id).then(record=>{
++      checkOwner(owner)
++      if(live)show(validatedReps(row,record))
++    }).catch(()=>{if(live)fail('报告已变更或不完整，请刷新后重试。')})
++    return ()=>{live=false}
++  },[owner,row])
++  return <section><h2>我的逐组测速</h2>
++    <button disabled={busy} onClick={()=>refresh(n=>n+1)}>{busy?'正在核对…':'刷新本机报告'}</button>
++    {err?<p role="alert">{err}</p>:!busy&&!rows.length?<p>暂无逐组测速。请在杠铃测速中保存分析并关联已完成组。整节训练的报告不会自动分配到组。</p>:null}
++    {!!rows.length&&<label>选择已关联训练组<select value={key} onChange={e=>{show(null);fail('');pick(e.target.value)}}>
++      <option value="">请选择训练组</option>
++      {rows.map(r=><option key={r.key} value={r.key}>{r.d} · {names[r.exerciseId]||exName(r.exerciseId,customEx)} · {r.name} · {ordinal(r,true)} · {loadTitle(r)} × {r.reps}</option>)}
++    </select></label>}
++    {row&&detail&&!err&&<Analysis key={key} row={row} rows={rows} reps={detail} apply={apply}/>}
++    {row&&!detail&&!err&&<p role="status">正在读取逐次数据…</p>}
++  </section>
++}
+diff --git a/frontend/src/ssp/lab/Lab.jsx b/frontend/src/ssp/lab/Lab.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..0aef706f3f3bb2e5ce367f3cca25409104ccd182
+--- /dev/null
++++ b/frontend/src/ssp/lab/Lab.jsx
+@@ -0,0 +1,150 @@
++import {useEffect,useState,useRef} from 'react'
++import {useNavigate} from 'react-router-dom'
++import {useStore} from '../../store/useStore.js'
++import {ownerOf,checkOwner} from '../../lib/running-world-records.ts'
++import {modes,fields,jumps,measure,series,profile,version,repeated,comparison} from './model.js'
++import BoundSets from './BoundSets.jsx'
++import AutoJump from './AutoJump.jsx'
++import './lab.css'
++
++const fmt=x=>Number(x.toFixed(3)).toString()
++const num=x=>typeof x==='string'&&x.trim()?Number(x):NaN
++function attempt(fn){try{return {result:fn()}}catch(e){return {error:e.message}}}
++function Metrics({rows}){
++  return <div className="lab-stats">{rows.map(({label,value,unit})=><div key={label}><small>{label}</small><strong>{fmt(value)} <small>{unit}</small></strong></div>)}</div>
++}
++function JumpReview(){
++  const [pairs,edit]=useState(''),[kind,select]=useState('side'),[a,x]=useState(''),[b,y]=useState('')
++  const analysis=attempt(()=>repeated(pairs.trim().split('\n').map(s=>s.trim().split(/[\s,，]+/).map(num))))
++  const ratio=attempt(()=>comparison(num(a),num(b),kind))
++  const side=kind==='side'
++  const r=analysis.result
++  return <>
++    <section><h2>跳跃对比</h2>
++      <label>比较方式<select value={kind} onChange={e=>{select(e.target.value);x('');y('')}}>
++        <option value="side">左右单腿差异</option><option value="eur">离心利用率 EUR</option></select></label>
++      <p>使用同一运动员、同次测试、相同测量方法的跳高。{side?'差异按两侧差值绝对值除以较高侧。':'EUR 为反向跳与静蹲跳的高度比。'}</p>
++      <div className="lab-row"><label>{side?'左腿':'CMJ'} · cm<input inputMode="decimal" value={a} onChange={e=>x(e.target.value)}/></label>
++      <label>{side?'右腿':'SJ'} · cm<input inputMode="decimal" value={b} onChange={e=>y(e.target.value)}/></label></div>
++      {a&&b&&(ratio.error||<Metrics rows={[{label:side?(Number(a)===Number(b)?'左右相同':Number(a)>Number(b)?'左侧较高':'右侧较高'):'EUR',value:ratio.result,unit:side?'%':'倍'}]}/>)}
++    </section>
++    <section><h2>10/5 连续跳</h2>
++      <p>起始跳不计。每行输入触地和腾空时间，单位 ms。连续记录 10 跳，在触地短于 250 ms 的跳跃中选最高 5 跳，取各次 RSI 的平均值。</p>
++      <textarea aria-label="连续跳毫秒记录" rows="10" value={pairs} onChange={e=>edit(e.target.value)} placeholder={'200 500\n210 480'}/>
++      {pairs&&(analysis.error||<><p>入选跳次 · {r.indices.join('、')}</p>
++      <Metrics rows={[{label:'平均 RSI',value:r.rsi,unit:'m/s'},{label:'平均跳高',value:r.height,unit:'cm'},{label:'平均触地',value:r.contact,unit:'ms'}]}/></>)}
++      <small>此处为试算，不会自动保存。</small>
++    </section>
++  </>
++}
++function Strength({owner,active}){
++  const target=useRef(null)
++  const [list,setList]=useState(''), [points,setPoints]=useState(''),[v,setV]=useState('')
++  const a=attempt(()=>series(list.trim().split(/[\s,，]+/).map(num)))
++  const b=attempt(()=>profile(points.trim().split('\n').map(s=>{const pair=s.trim().split(/[\s,，]+/);return pair.length===2?pair.map(num):[]}),num(v)))
++  return <>
++    {active&&owner&&<BoundSets owner={owner} apply={pairs=>{
++      if(points.trim()&&!window.confirm('用本次实测负荷替换下方输入并清空原极限速度？'))return
++      setPoints(pairs.map(pair=>pair.join(' ')).join('\n'));setV('')
++      target.current?.scrollIntoView({block:'center'})
++    }}/>}
++    <section><h2>组内速度损失</h2><label>逐次向心均速 · m/s<input value={list} onChange={e=>setList(e.target.value)} placeholder="例如 0.82 0.76 0.65"/></label>
++    {list&&(a.error||<Metrics rows={['最快一次','组均速','末次相对最快损失'].map((label,i)=>({label,value:Object.values(a.result)[i],unit:i===2?'%':'m/s'}))}/>)}</section>
++    <section><h2>负荷与速度曲线</h2><p>同动作、同设备与相同行程。每行填一个重量 kg 和该重量最快一次的向心均速 m/s。</p>
++    <textarea ref={target} aria-label="负荷与速度" value={points} onChange={e=>setPoints(e.target.value)} rows="4" placeholder={'40 0.90\n60 0.70\n80 0.50'}/>
++    <label>个人实测 1RM 对应均速 · m/s<input inputMode="decimal" value={v} onChange={e=>setV(e.target.value)}/></label>
++    {points&&v&&(b.error||<><Metrics rows={[{label:'线性外推 1RM',value:b.result.estimate,unit:'kg'},{label:'拟合 R²',value:b.result.r2,unit:''}]}/><p>v = {fmt(b.result.intercept)} − {fmt(-b.result.slope)} × 重量。外推受样本分布影响，不能直接用作试举处方。</p></>)}</section></>
++}
++function Trial({owner,save}){
++  const [mode,setMode]=useState('cmj'),[data,set]=useState({}),[marks,mark]=useState([]),[fps,rate]=useState(''),[source,src]=useState(''),[note,msg]=useState('')
++  const video=useRef(null),file=useRef(null)
++  const [candidate,pick]=useState(null)
++  const seek=t=>{const v=video.current;if(v&&Number.isFinite(t)&&t>=0&&t<=v.duration){v.pause();v.currentTime=t}}
++  useEffect(()=>()=>{if(source)URL.revokeObjectURL(source)},[source])
++  const params=Object.fromEntries((fields[mode]||[]).map(([k])=>[k,num(data[k])]))
++  const times=marks.map(num),result=attempt(()=>measure(mode,times,params))
++  const frame=num(fps)
++  const step=n=>{const v=video.current;if(v&&frame>=1&&frame<=1000&&Number.isFinite(v.duration)){v.pause();v.currentTime=Math.max(0,Math.min(v.duration,v.currentTime+n/frame))}}
++  function update(i,x,fromClip=false){mark(modes[mode].slice(1).map((_,j)=>i===j?x:marks[j]??''));set({...data,['clip'+i]:fromClip});msg('')}
++  const reset=()=>{pick(null);mark([]);set({});msg('')}
++  const captured=times.every((_,i)=>data['clip'+i])
++  return <>
++    <section><label>选择测试<select value={mode} onChange={e=>{setMode(e.target.value);reset()}}>{Object.entries(modes).map(([k,[name]])=><option value={k} key={k}>{name}</option>)}</select></label>
++    <p>可直接填事件时刻，或导入原速视频，暂停后逐个标记。视频留在本机，切换测试会清空本次输入。</p>
++    <label className="lab-pick">＋ 选择或拍摄视频<input type="file" accept="video/*" onChange={e=>{const f=e.target.files[0];if(f){file.current=f;src(URL.createObjectURL(f));reset();rate('');e.target.value=''}}}/></label>
++    {source&&<><video key={source} playsInline controls ref={video} src={source} onError={()=>msg('视频无法解码，请换用浏览器支持的原速视频。')}/>
++    <label>原速视频帧率 · fps<input inputMode="decimal" value={fps} onChange={e=>rate(e.target.value)}/></label>
++    <div className="lab-row">{[-1,1].map(n=><button key={n} disabled={!(frame>=1&&frame<=1000)} onClick={()=>step(n)}>{n<0?'后退':'前进'} 1 帧时长</button>)}<button onClick={()=>{file.current=null;src('');reset();rate('')}}>移除视频</button></div>
++    <small>按输入帧率近似定位。可变帧率和慢动作导出片段可能产生误差。</small></>}
++    {source&&['cmj','sj','arm'].includes(mode)&&<AutoJump key={mode+source} file={file.current} select={(a,b,meta)=>{
++      pick(meta);mark([String(a),String(b)]);set({clip0:true,clip1:true});seek(a);msg('')
++    }}/>}
++    {candidate&&<><p>候选区间内最大帧间隔 {candidate.maxGap} ms。脚尖遮挡或落地屈膝会引入误差，请回放并修正后再保存。</p>
++      <div className="lab-row"><button onClick={()=>seek(times[0])}>查看起跳</button><button onClick={()=>seek(times[1])}>查看落地</button></div></>}
++    {modes[mode].slice(1).map((s,i)=><div className="lab-row" key={s}><label>{s} · 秒<input inputMode="decimal" value={marks[i]??''} placeholder="0.000" onChange={e=>update(i,e.target.value)}/></label>
++    {source&&<button onClick={()=>{const v=video.current;if(v.readyState<2||v.seeking)return msg('请等画面加载完成。');v.pause();update(i,String(v.currentTime),true)}}>标记{s}</button>}</div>)}
++    {(fields[mode]||[]).map(([k,label])=><label key={k}>{label}<input inputMode="decimal" value={data[k]??''} onChange={e=>{set({...data,[k]:e.target.value});msg('')}}/></label>)}
++    {mode==='speed'&&<p>行程为实测垂直距离。自动追踪请使用首页的杠铃测速。</p>}
++    {jumps.includes(mode)&&<p>腾空法 h = 9.81 × t² / 8，假设起落时重心等高。屈膝收腿会影响估算。RSI 以米为单位的跳高除以触地时间，改良指标除以起跳用时。</p>}
++    </section>
++    <section aria-live="polite">{result.error?<p>{result.error}</p>:<><Metrics rows={result.result}/>
++    {owner?<button className="lab-save" onClick={()=>{try{save({mode,times,params,version,candidate,source:candidate?(candidate.from===times[0]&&candidate.to===times[1]?'双脚识别 · 人工确认':'双脚识别 · 手动修订'):captured?'视频标记':times.some((_,i)=>data['clip'+i])?'混合录入':'手动录入',fps:source&&frame>=1&&frame<=1000?frame:null,results:result.result});pick(null);mark([]);msg('已保存至本机历史。')}catch(e){msg(e.message)}}}>保存测试</button>:<p>当前为试算。返回首页登录或进入本机训练后可保存。</p>}</>}
++    {note&&<strong>{note}</strong>}</section>
++  </>
++}
++function History({rows}){
++  const [mode,choose]=useState(rows[0]?.mode||'cmj')
++  const records=rows.filter(r=>r.mode===mode)
++  return <section><label>按项目查看<select value={mode} onChange={e=>choose(e.target.value)}>{Object.entries(modes).map(([k,[name]])=><option value={k} key={k}>{name}</option>)}</select></label>
++    {!records.length&&<p>这个项目还没有记录。</p>}
++    {records.map(r=><article key={r.id}><strong>{new Date(r.at).toLocaleString('zh-CN')}</strong><p>{r.source} · {r.version}</p>
++    <Metrics rows={r.results}/><details><summary>原始事件与条件</summary>
++    {modes[mode].slice(1).map((s,i)=><p key={s}>{s} {r.times[i]} s</p>)}
++    {(fields[mode]||[]).map(([k,s])=><p key={k}>{s} {r.params[k]}</p>)}
++    {r.candidate&&<p>原候选 {r.candidate.from} – {r.candidate.to} s · {r.candidate.detector} · 最大间隔 {r.candidate.maxGap} ms</p>}
++    {r.fps&&<p>{r.fps} fps</p>}</details></article>)}</section>
++}
++function Screen({owner}){
++  const nav=useNavigate(),[tab,show]=useState(0),[rows,list]=useState([]),[error,warn]=useState('')
++  const prefix='ssp-lab:1:'+encodeURIComponent(owner)+':'
++  useEffect(()=>{
++    const refresh=()=>{
++      list([])
++      if(!owner)return
++      try{
++        checkOwner(owner)
++        const records=Object.keys(localStorage).filter(k=>k.startsWith(prefix)).map(k=>JSON.parse(localStorage.getItem(k)))
++        list(records.sort((a,b)=>b.at-a.at));warn('')
++      }catch{warn('无法核对本机档案，请返回首页重新进入。')}
++    }
++    refresh();window.addEventListener('storage',refresh)
++    window.addEventListener('pageshow',refresh)
++    window.addEventListener('focus',refresh)
++    return ()=>{
++      window.removeEventListener('storage',refresh)
++      window.removeEventListener('pageshow',refresh)
++      window.removeEventListener('focus',refresh)
++    }
++  },[owner,prefix])
++  const save=r=>{
++    checkOwner(owner)
++    const item={...r,id:crypto.randomUUID(),at:Date.now()}
++    localStorage.setItem(prefix+item.id,JSON.stringify(item))
++    list(prev=>[item,...prev])
++  }
++  return <main className="ssp-lab" lang="zh-CN">
++    <header><button onClick={()=>nav('/home')}>‹ 首页</button><span>SSP　/　PERFORMANCE</span></header>
++    <h1>运动实验室</h1><p>记录留在此浏览器的当前档案，暂不自动同步给教练。</p>
++    {error?<p role="alert">{error}</p>:<>
++    <nav>{['视频计时','力量分析','本机历史','跳跃对比'].map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>show(i)}>{t}</button>)}</nav>
++    <div hidden={tab!==0}><Trial owner={owner} save={save}/></div>
++    <div hidden={tab!==1}><Strength owner={owner} active={tab===1}/></div>
++    <div hidden={tab!==3}><JumpReview/></div>
++    {tab===2&&<History rows={rows}/>}
++    </>}
++  </main>
++}
++export default function Lab(){
++  const owner=useStore(s=>s.tourSandbox?'':ownerOf(s.user,s.isGuest()))
++  return <Screen key={owner} owner={owner}/>
++}
+diff --git a/frontend/src/ssp/lab/detect.js b/frontend/src/ssp/lab/detect.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..b74e21407bf42e6ca962a96d05e9c329d0c05aa3
+--- /dev/null
++++ b/frontend/src/ssp/lab/detect.js
+@@ -0,0 +1,49 @@
++// Candidate events only, never a force/contact sensor. Original PTS in ms.
++// Fixed camera, stationary feet in first 350 ms, both shoes visible throughout.
++export const detectorVersion='ssp-flight-0.1'
++const median=xs=>[...xs].sort((a,b)=>a-b)[Math.floor(xs.length/2)]
++function landmark(f,k){
++  const p=f.lm?.[k]
++  return Number.isFinite(p?.v)&&p.v>=.55&&Number.isFinite(p.y)&&p.y>.01&&p.y<.99?p.y:null
++}
++function sample(f){
++  const ys=[29,30,31,32,23,24].map(k=>landmark(f,k))
++  if(ys.includes(null))return null
++  return {t:f.t,foot:Math.max(...ys.slice(0,4)),hip:(ys[4]+ys[5])/2}
++}
++export function detect(frames){
++  if(!Array.isArray(frames)||frames.length<20||frames.length>36000||
++    frames.some((f,i)=>!Number.isFinite(f?.t)||f.t<0||(i>0&&f.t<=frames[i-1].t)))throw Error('帧数不足或时间戳异常，请手动标记')
++  const points=frames.map(sample)
++  const stance=points.slice(0,frames.findIndex(f=>f.t-frames[0].t>=350))
++  if(stance.length<8||stance.some(p=>!p)||stance.at(-1).t-frames[0].t<280)throw Error('开头需双脚静止至少 0.35 秒，并清楚露出鞋和髋部')
++  const ground=median(stance.map(p=>p.foot)),hip=median(stance.map(p=>p.hip)),leg=ground-hip
++  if(leg<.16||stance.some(p=>Math.abs(p.foot-ground)>.04*leg||Math.abs(p.hip-hip)>.07*leg))throw Error('站立基准不稳定，请固定机位并留出静止片段')
++  const allGaps=frames.slice(1).map((f,i)=>f.t-frames[i].t)
++  const step=median(allGaps)
++  if(step>45)throw Error('采样过稀，无法自动定位腾空')
++  const candidates=[]
++  let start=-1,peak=0,rise=0,armed=false
++  for(let i=stance.length;i<points.length;i++){
++    const p=points[i],prev=points[i-1]
++    if(!p||!prev||p.t-prev.t>Math.min(65,step*2.2)){armed=false;start=-1;continue}
++    const lift=(ground-p.foot)/leg
++    if(start<0){
++      if(Math.abs((ground-prev.foot)/leg)<.035)armed=true
++      if(armed&&lift>.045){start=i;peak=lift;rise=(hip-p.hip)/leg;armed=false}
++      continue
++    }
++    peak=Math.max(peak,lift)
++    rise=Math.max(rise,(hip-p.hip)/leg)
++    if(lift>.035)continue
++    const from=(points[start-1].t+points[start].t)/2,to=(prev.t+p.t)/2
++    const gaps=allGaps.slice(start-1,i)
++    if(to-from>=130&&to-from<=1100&&peak>=.11&&rise>.045&&Math.abs(lift)<.1&&i-start>=4&&
++      points[i+1]&&points[i+1].t-p.t<65&&Math.abs(ground-points[i+1].foot)<.07*leg){
++      candidates.push({from:from/1000,to:to/1000,maxGap:Math.max(...gaps),samples:i-start})
++    }
++    start=-1
++  }
++  if(!candidates.length)throw Error('没有找到可信的双脚腾空区间。可直接在原片中手动标记。')
++  return {candidates,step,ground,leg,detectorVersion}
++}
+diff --git a/frontend/src/ssp/lab/detect.test.js b/frontend/src/ssp/lab/detect.test.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..ca40f756260dcee1c1fe784bbcd631ad919501d0
+--- /dev/null
++++ b/frontend/src/ssp/lab/detect.test.js
+@@ -0,0 +1,37 @@
++import {it,expect} from 'vitest'
++import {detect} from './detect.js'
++function clip(jitter=false){
++  return Array.from({length:120},(_,i)=>{
++    const t=20*i+(jitter&&i%2?4:0)
++    const lift=(t>=600&&t<1100)||(t>=1500&&t<1900)?.1:0
++    return {t,lm:Array.from({length:33},(_,k)=>({v:.96,y:(k<25?.5:.9)-lift}))}
++  })
++}
++it('uses timestamp brackets for two jumps on fixed or uneven cadence',()=>{
++  for(const jitter of [false,true]){
++    const {candidates:c}=detect(clip(jitter))
++    expect(c).toHaveLength(2)
++    expect(c[0].to-c[0].from).toBeCloseTo(.5,6)
++    expect(c[1].to-c[1].from).toBeCloseTo(.4,6)
++    expect(c[0].maxGap).toBe(jitter?24:20)
++  }
++})
++it('does not bridge missing shoes or a timestamp gap',()=>{
++  const a=clip()
++  a[39].lm[31].v=.1
++  expect(detect(a).candidates).toHaveLength(1)
++  a.splice(80,5)
++  expect(()=>detect(a)).toThrow()
++})
++it('rejects toe-only motion, unstable baseline, duplicate PTS and sparse clips',()=>{
++  const a=clip()
++  for(const f of a)f.lm[23].y=f.lm[24].y=.5
++  expect(()=>detect(a)).toThrow()
++  const b=clip()
++  b[5].lm[30].y=.96
++  expect(()=>detect(b)).toThrow()
++  expect(()=>detect(clip().filter((_,i)=>i%3===0))).toThrow()
++  const c=clip()
++  c[25].t=c[24].t
++  expect(()=>detect(c)).toThrow()
++})
+diff --git a/frontend/src/ssp/lab/lab.css b/frontend/src/ssp/lab/lab.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..31761ebf9711c7ca826b11efe132b5357d45ff70
+--- /dev/null
++++ b/frontend/src/ssp/lab/lab.css
+@@ -0,0 +1,28 @@
++.ssp-lab{max-width:660px;margin:auto;padding:14px 12px 110px;font-variant-numeric:tabular-nums;--lab:#146444}
++.ssp-lab header,.ssp-lab nav,.ssp-lab .lab-row{display:flex;gap:8px;align-items:center;justify-content:space-between}
++.ssp-lab header span{font-size:11px;letter-spacing:.15em;font-weight:800}
++.ssp-lab h1{font-size:32px;margin:20px 0 6px;letter-spacing:-.04em}
++.ssp-lab h2{font-size:20px;margin:0 0 10px}
++.ssp-lab p,.ssp-lab small{font-size:13px;line-height:1.65;opacity:.78}
++.ssp-lab nav{padding:4px;background:#70a58920;border-radius:16px;margin:18px 0}
++.ssp-lab button,.ssp-lab .lab-pick{font:inherit;font-size:14px;font-weight:650;cursor:pointer;border:0;color:inherit;background:#77af9720;min-height:44px;padding:10px;border-radius:12px}
++.ssp-lab button:disabled{opacity:.45}
++.ssp-lab nav button{flex:1;background:transparent;padding:6px 2px}
++.ssp-lab button[aria-pressed=true],.ssp-lab .lab-save,.ssp-lab .lab-pick{background:var(--lab);color:white}
++.ssp-lab section{padding:16px;border:1px solid #72a78d54;border-radius:22px;margin:12px 0}
++.ssp-lab label{display:block;flex:1;min-width:0;font-size:14px;font-weight:600;margin:10px 0}
++.ssp-lab input,.ssp-lab select,.ssp-lab textarea{font:inherit;color:inherit;background:#85ab9414;border:1px solid #72a78d74;border-radius:12px;min-height:46px;width:100%;min-width:0;margin:6px 0;padding:10px;box-sizing:border-box}
++.ssp-lab option{color:CanvasText;background:Canvas}
++.ssp-lab .lab-pick{position:relative;text-align:center;display:grid;place-content:center}
++.ssp-lab .lab-pick input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
++.ssp-lab .lab-pick:focus-within{outline:2px solid currentColor}
++.ssp-lab video{width:100%;max-height:46vh;background:#111;border-radius:14px}
++.ssp-lab .lab-row{align-items:baseline}
++.ssp-lab .lab-row label+button{align-self:center;margin-top:14px}
++.ssp-lab .lab-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(122px,100%),1fr));gap:8px;margin:14px 0}
++.ssp-lab .lab-stats div{border-radius:15px;padding:12px;background:#70a58920;overflow-wrap:anywhere}
++.ssp-lab .lab-stats strong{display:block;font-size:22px;margin-top:5px}
++.ssp-lab .lab-save{width:100%}
++.ssp-lab article{padding:16px 0;border-top:1px solid #72a78d54}
++.ssp-lab .lab-auto{padding:14px 12px;border:1px solid #72a78d54;border-radius:16px;margin-block:14px}
++.ssp-lab .lab-auto button{width:100%;margin-top:5px}
+diff --git a/frontend/src/ssp/lab/model.js b/frontend/src/ssp/lab/model.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..dd933036bfd2087ce528222ae44db06940c8330e
+--- /dev/null
++++ b/frontend/src/ssp/lab/model.js
+@@ -0,0 +1,98 @@
++export const version = 'ssp-lab.1'
++const g = 9.81
++export const modes = {
++  cmj:['反向跳 CMJ','起跳','落地'], sj:['静蹲跳 SJ','起跳','落地'], arm:['摆臂跳','起跳','落地'],
++  left:['单腿跳 · 左','起跳','落地'], right:['单腿跳 · 右','起跳','落地'],
++  dj:['下落跳 DJ','触地','起跳','落地'], mod:['改良 RSI','开始下蹲','起跳','落地'],
++  repeated:['连续跳','触地','起跳','落地'],
++  speed:['杠铃向心','开始上升','结束上升'], run:['直线冲刺','起跑','冲线'], curve:['弧线冲刺','起跑','冲线'],
++  gait:['跑步步态','触地','离地','对侧触地'],
++  turn:['5-0-5','进入计时线','返回计时线'], shuttle:['5+5','出发','返回'],
++  vcut:['V-Cut','出发','冲线'], illinois:['伊利诺伊','出发','冲线']
++}
++export const fields = {
++  speed:[['load','重量 kg',0,1200],['travel','实际垂直行程 cm',1,300]],
++  run:[['distance','距离 m',1,1000]],curve:[['distance','弧长 m',1,1000]],
++  dj:[['box','跳箱高度 cm',1,150]]
++}
++export const jumps = Object.keys(modes).slice(0,8)
++export function measure(mode,times,values={}) {
++  if(!Object.hasOwn(modes,mode)||!Array.isArray(times)||times.length!==modes[mode].length-1)throw Error('请标记全部事件')
++  if(times.some((t,i)=>!Number.isFinite(t)||t<0||t>86400||(i&&t-times[i-1]<.025)))throw Error('请按时间顺序标记，事件间隔至少 25 ms')
++  for(const [key,name,min,max] of fields[mode]||[]) {
++    const v=values[key]
++    if(!Number.isFinite(v)||v<min||v>max) throw Error(name+' 应在 '+min+' 至 '+max+' 之间')
++  }
++  const dt=times.at(-1)-times[0], last=times.at(-1)-times.at(-2), first=times[1]-times[0]
++  const results=[]
++  const add=(label,value,unit)=>results.push({label,value,unit})
++  if(jumps.includes(mode)){
++    if(last<.08||last>1.2)throw Error('腾空时间超出本工具范围，请复核起跳与落地')
++    const h=g*last*last/8
++    add('估算跳高',h*100,'cm')
++    add('腾空',last*1000,'ms')
++    add('推算起跳速度',g*last/2,'m/s')
++    if(times.length===3){
++      const mod=mode==='mod'
++      if(first>(mod?5:2))throw Error('请检查第一段时间')
++      add(mod?'起跳用时':'触地',first*1000,'ms')
++      add(mod?'RSI-mod':'RSI',h/first,'m/s')
++    }
++  }else if(mode==='speed'){
++    const v=values.travel/100/dt
++    if(v>6||dt>20)throw Error('请检查杠铃行程与时间')
++    add('向心均速',v,'m/s')
++    add('向心时间',dt,'s')
++    add('负荷重力势能增量',values.load*g*values.travel/100,'J')
++  }else if(mode==='gait'){
++    if(first>1||dt>2)throw Error('请复核跑步事件')
++    add('单步折算步频',60/dt,'步/min')
++    add('触地',first*1000,'ms')
++    add('腾空',last*1000,'ms')
++  }else{
++    add('用时',dt,'s')
++    if(values.distance!=null&&['run','curve'].includes(mode)){
++      if(values.distance/dt>15)throw Error('请复核距离与时间')
++      add('平均速度',values.distance/dt,'m/s')
++    }
++  }
++  return results
++}
++export function series(speeds){
++  if(!Array.isArray(speeds)||!speeds.length||speeds.some(x=>!Number.isFinite(x)||x<=0||x>6)) throw Error('请逐次输入有效速度，单位 m/s')
++  const peak=Math.max(...speeds)
++  return {peak,mean:speeds.reduce((a,b)=>a+b,0)/speeds.length,loss:100*(1-speeds.at(-1)/peak)}
++}
++export function profile(points,threshold){
++  if(!Number.isFinite(threshold)||threshold<=0||!Array.isArray(points)||points.length<3||points.some(([w,v])=>!Number.isFinite(w)||w<=0||!Number.isFinite(v)||v<=0||v>6)||new Set(points.map(p=>p[0])).size!==points.length)throw Error('请用至少三个不同重量，各取同动作最快一次，填入个人极限速度')
++  const avg=i=>points.reduce((s,p)=>s+p[i],0)/points.length
++  const x=avg(0), y=avg(1)
++  const sum=f=>points.reduce((s,[w,v])=>s+f(w-x,v-y),0)
++  const xy=sum((a,b)=>a*b),xx=sum(a=>a*a),yy=sum((a,b)=>b*b)
++  if(xy>=0||threshold>=Math.min(...points.map(p=>p[1])))throw Error('速度应随负荷下降，极限速度须低于实测范围')
++  const slope=xy/xx, intercept=y-slope*x
++  return {slope,intercept,r2:xy*xy/(xx*yy),estimate:(threshold-intercept)/slope}
++}
++
++// 10/5 RJT. Exclude the initiating jump. Rank qualifying jumps by height,
++// preserve chronological order to break exact ties. No rounding before selection.
++export function repeated(pairs){
++  if(!Array.isArray(pairs)||pairs.length!==10)throw Error('请输入连续 10 次触地和腾空时间')
++  const all=pairs.map((pair,i)=>{
++    if(!Array.isArray(pair)||pair.length!==2||pair.some(n=>!Number.isFinite(n)))throw Error('第 '+(i+1)+' 行应有两项毫秒数')
++    const [contact,flight]=pair
++    if(contact<25||contact>2000||flight<80||flight>1200)throw Error('第 '+(i+1)+' 行时间异常，请核对毫秒单位')
++    const height=g*(flight/1000)**2/8
++    return {i:i+1,contact,flight,height,rsi:height/(contact/1000)}
++  })
++  const top=all.filter(r=>r.contact<250).sort((a,b)=>b.height-a.height).slice(0,5)
++  if(top.length<5)throw Error('触地短于 250 ms 的跳跃不足 5 次，无法汇总')
++  const mean=k=>top.reduce((s,x)=>s+x[k],0)/5
++  return {indices:top.map(r=>r.i),height:100*mean('height'),contact:mean('contact'),rsi:mean('rsi')}
++}
++export function comparison(a,b,kind){
++  if(![a,b].every(x=>Number.isFinite(x)&&x>0&&x<180))throw Error('请填写两个有效跳高，单位 cm')
++  if(kind==='eur')return a/b
++  if(kind==='side')return 100*Math.abs(a-b)/Math.max(a,b)
++  throw Error('未知比较方式')
++}
+diff --git a/frontend/src/ssp/lab/model.test.js b/frontend/src/ssp/lab/model.test.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..641914960fc790c36c2a78cc7de34f136b45ec66
+--- /dev/null
++++ b/frontend/src/ssp/lab/model.test.js
+@@ -0,0 +1,38 @@
++import {it,expect} from 'vitest'
++import {measure,series,profile,modes} from './model.js'
++it('flight height, contact and reactive index',()=>{
++ const r=measure('dj',[0,.2,.7],{box:30})
++ expect(r[0].value).toBeCloseTo(30.65625,6)
++ expect(r[4].value).toBeCloseTo(1.5328125,6)
++ expect(measure('mod',[0,.5,1])[4].value).toBeCloseTo(.613125)
++})
++it('velocity, sprint and gait',()=>{
++ expect(measure('speed',[1,1.8],{load:80,travel:40})[0].value).toBe(.5)
++ expect(measure('run',[0,4],{distance:30})[1].value).toBe(7.5)
++ expect(measure('gait',[0,.2,.3])[0].value).toBe(200)
++ expect(series([.7,.8,.6]).loss).toBeCloseTo(25)
++ expect(profile([[40,.9],[60,.7],[80,.5]],.3).estimate).toBeCloseTo(100)
++})
++it('rejects impossible, missing or uncalibrated tests',()=>{
++ for(const args of [['cmj',[0,0]],['cmj',[0,NaN]],['dj',[0,.2,.6]],['run',[1,0],{distance:10}],['speed',[1,2],{load:0}],['gait',[0,.2,.1]]])expect(()=>measure(...args)).toThrow()
++ expect(()=>profile([[40,.8],[40,.7],[60,.6]],.2)).toThrow()
++ expect(()=>series([.8,0])).toThrow()
++})
++it.each(Object.keys(modes))('%s exposes finite output',mode=>{
++ expect(measure(mode,modes[mode].length===4?[0,.2,.7]:[0,.5],{travel:30,load:0,distance:5,box:20}).every(x=>Number.isFinite(x.value))).toBe(true)
++})
++import {repeated,comparison} from './model.js'
++it('10/5 excludes 250 ms, picks highest five, preserves original order on ties',()=>{
++  const x=repeated([[250,700],[200,500],[200,500],[200,500],[200,500],[200,500],[200,500],[220,300],[200,300],[200,300]])
++  expect(x.indices).toEqual([2,3,4,5,6])
++  expect(x.rsi).toBeCloseTo(1.5328125,6)
++  expect(x.height).toBeCloseTo(30.65625,6)
++  expect(()=>repeated(Array(10).fill([250,500]))).toThrow()
++  expect(()=>repeated(Array(9).fill([200,500]))).toThrow()
++})
++it('symmetry denominator and EUR are explicit',()=>{
++  expect(comparison(32,40,'side')).toBe(20)
++  expect(comparison(40,32,'side')).toBe(20)
++  expect(comparison(36,30,'eur')).toBe(1.2)
++  expect(()=>comparison(0,20,'side')).toThrow()
++})
+diff --git a/frontend/src/ssp/lab/sets.js b/frontend/src/ssp/lab/sets.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..03159401b01b05852e0c750df5a1d734fc2206a3
+--- /dev/null
++++ b/frontend/src/ssp/lab/sets.js
+@@ -0,0 +1,44 @@
++import {sameReference} from '../../../../api/coach/core/training-trends.js'
++import {exerciseSeries,reportTrend,differenceIssue} from '../../lib/training-trends.js'
++import {series} from './model.js'
++
++export function boundRows(data){
++  return exerciseSeries(data).flatMap(e=>e.rows.flatMap(x=>x.setRows))
++    .filter(x=>x.speedReport?.setRef&&x.reps>0&&Number.isFinite(x.weight))
++    .sort((a,b)=>b.d.localeCompare(a.d)||(b.start||0)-(a.start||0)||a.number-b.number||a.drop-b.drop)
++}
++export function validatedReps(row,record){
++  const r=row.speedReport,m=record?.meta,latest=m?.trend
++  const fail=()=>{throw Error('报告与所选组不再匹配，请刷新后重新选择。')}
++  if(!r?.setRef||!latest?.setRef||!sameReference(latest.setRef,r.setRef)||m.id!==r.id||
++    latest.exerciseId!==row.exerciseId||String(m.workoutId)!==r.workoutId||m.at!==r.at||
++    m.engine!==r.engine||m.source!==r.source||m.mode!=='speed'||r.day!==row.d)fail()
++  const fresh=reportTrend(record,m,row.exerciseId,row.d)
++  if(!fresh?.speed||fresh.speed.count!==r.speed.count||fresh.speed.best!==r.speed.best||
++     fresh.speed.mean!==r.speed.mean)fail()
++  return record.reps.map(({speed,distance,seconds})=>({speed,distance,seconds}))
++}
++export function prior(rows,row){
++  const complete=x=>x.samples===x.reps
++  if(!complete(row))return null
++  return rows.find(x=>x.loadKey===row.loadKey&&x.session!==row.session&&complete(x)&&
++    x.reps===row.reps&&!differenceIssue(row,x,'mean')&&
++    (x.d<row.d||(x.d===row.d&&x.start>0&&row.start>x.start)))||null
++}
++export function sessionProfile(rows,row){
++  const best=new Map()
++  for(const x of rows){
++    if(x.session!==row.session||x.exerciseId!==row.exerciseId||x.unit!=='kg'||x.part!=='set'||
++       x.side!==row.side||x.dbLoad!==row.dbLoad||x.samples!==x.reps||x.weight<=0||
++       !Number.isFinite(x.best)||differenceIssue(row,x,'best'))continue
++    best.set(x.weight,Math.max(x.best,best.get(x.weight)||0))
++  }
++  return [...best.entries()].sort((a,b)=>a[0]-b[0])
++}
++export function summarize(reps){
++  const values=reps.map(r=>r.speed)
++  const stats=series(values)
++  let best=0
++  const losses=values.map(x=>{best=Math.max(x,best);return 100*(1-x/best)})
++  return {...stats,losses}
++}
+diff --git a/frontend/src/ssp/lab/sets.test.js b/frontend/src/ssp/lab/sets.test.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..057003969fd6596eacf1a879bf9a9b02c70fa6d0
+--- /dev/null
++++ b/frontend/src/ssp/lab/sets.test.js
+@@ -0,0 +1,42 @@
++import {expect,it} from 'vitest'
++import {trendWorkouts} from '../../lib/training-trends.js'
++import {boundRows,validatedReps,sessionProfile,summarize,prior} from './sets.js'
++
++const id=n=>'ff000000-0000-4000-8000-'+String(n).padStart(12,'0')
++const set={w:80,r:2,done:true,rwSetId:id(10)}
++const day='2026-12-22'
++const workouts=[{d:day,start:100,id:'w1',entries:[{id:'0025',sets:[set]}]}]
++const ref={id:id(10),w:80,r:2,unit:'kg',dbLoad:null,side:null,part:'set'}
++const report={id:id(1),workoutId:'w1',exerciseId:'0025',testId:'bench',at:102,source:'video',day,
++ engine:'4.2.7',speed:{count:2,mean:.5,best:.6},form:null,setRef:ref}
++const meta={id:id(1),at:102,workoutId:'w1',mode:'speed',engine:'4.2.7',source:'video',trend:report}
++const record={id:id(1),testId:'bench',source:'video',valid:true,sufficient:true,meta,mode:'speed',
++  quality:{broken:false,tracking:true,trackingFps:60,diameterCm:45},reps:[.6,.4].map((speed,i)=>({
++    speed,seconds:1,distance:speed,frames:60,fps:60,startMs:i*2000,endMs:i*2000+1000,radiusPx:20,diameterCm:45}))}
++const rows=(reports=[report])=>boundRows({...trendWorkouts({workouts,unit:'kg'}),reports})
++it('binds a single measured working set, preserving order, and rejects stale measurements',()=>{
++  const [row]=rows()
++  const r=validatedReps(row,record)
++  expect(r.map(x=>x.speed)).toEqual([.6,.4])
++  expect(summarize(r).losses[1]).toBeCloseTo(33.33333,4)
++  for(const mismatch of [{meta:{...meta,workoutId:'changed'}},{meta:{...meta,trend:{...report,setRef:{...ref,id:id(11)}}}},{reps:record.reps.slice(1)},{quality:{...record.quality,broken:true}}]){
++    expect(()=>validatedReps(row,{...record,...mismatch})).toThrow()
++  }
++})
++it('does not invent a weight for a legacy, edited or removed set',()=>{
++  const {setRef,...legacy}=report
++  expect(rows([legacy])).toEqual([])
++  expect(rows([{...report,setRef:{...ref,w:90}}])).toEqual([])
++  expect(rows([{...report,setRef:{...ref,id:id(12)}}])).toEqual([])
++})
++it('never mixes side, session, partial counts, pounds, drop sets or engine versions in profiles',()=>{
++  const [row]=rows()
++  const extra=[{unit:'lb'},{session:'new'},{side:'L'},{samples:1},{part:'drop'},{speedReport:{...report,engine:'4.2.6'}}]
++  expect(sessionProfile([row,{...row,best:.7},...extra.map(x=>({...row,weight:50,...x}))],row)).toEqual([[80,.7]])
++})
++it('uses an earlier matching completed set only, never the same workout or a partial clip',()=>{
++  const [row]=rows()
++  const old={...row,d:'2026-12-20',session:'past'}
++  expect(prior([row,{...old,reps:1},{...old,samples:1},{...old,loadKey:'other'},old],row)).toBe(old)
++  expect(prior([old],{...row,samples:1})).toBeNull()
++})
 diff --git a/frontend/src/ssp/mono.svg b/frontend/src/ssp/mono.svg
 new file mode 100644
 index 0000000000000000000000000000000000000000..7c518baedb71ee3bcb68cd0dd0a8ee0c26d89e5b
@@ -14267,15 +15175,16 @@ index 0000000000000000000000000000000000000000..4ebf2232308b59a9a70685a2975ef1ff
 +}
 diff --git a/frontend/src/ssp/team/TeamDesk.jsx b/frontend/src/ssp/team/TeamDesk.jsx
 new file mode 100644
-index 0000000000000000000000000000000000000000..bfa38f084aa13613506653115a5e39995999bac4
+index 0000000000000000000000000000000000000000..7fb2439b4ab265d4132cd1d16ad3553aa5854d5e
 --- /dev/null
 +++ b/frontend/src/ssp/team/TeamDesk.jsx
-@@ -0,0 +1,251 @@
+@@ -0,0 +1,263 @@
 +import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 +import { Navigate, useNavigate } from 'react-router-dom'
 +import { useStore } from '../../store/useStore.js'
 +import { trainerRoles } from '../../lib/trainer-api.js'
 +import { SSPMark, MotionSwitch } from '../Brand.jsx'
++import { AccountRecovery } from '../AccountRecovery.jsx'
 +import { createApi, explain, identityError, rateLimited, refreshMinutes, uiError } from './api.js'
 +import { asClock, auditDue, canPlan, keyOf, same, today } from './model.js'
 +import { Empty, Notice, Chip } from './controls.jsx'
@@ -14292,7 +15201,18 @@ index 0000000000000000000000000000000000000000..bfa38f084aa13613506653115a5e3999
 +  const user=useStore(s=>s.user)
 +  const config=useStore(s=>s.config)
 +  const sandbox=useStore(s=>s.tourSandbox)
-+  if (!user?.id||!config?.signed_in||!config?.trainers?.on||sandbox) return <Navigate replace to="/home" />
++  const ready=useStore(s=>s.ready)
++  const load=useStore(s=>s.loadConfig)
++  const retryable=useStore(s=>s.configRetryable)
++  if (!user?.id||sandbox) return <Navigate replace to="/home" />
++  // A new tab knows the cached account before the server confirms the session.
++  // Hold the deep link without mounting the roster or using cached permissions.
++  if (ready===false) return <p className="narrow muted" role="status">正在确认团队权限…</p>
++  if (!config) return <div className="narrow">
++    <AccountRecovery team load={load} retryable={retryable} />
++    <a href="#/home">返回首页</a>
++  </div>
++  if (!config.signed_in||!config.trainers?.on) return <Navigate replace to="/home" />
 +  if (coach&&!trainerRoles(config).trainer) return <Navigate replace to="/team" />
 +  return <Workspace key={user.id+':'+coach} viewer={user.id} coach={coach} />
 +}
@@ -14760,10 +15680,10 @@ index 0000000000000000000000000000000000000000..b561919481f40014cff0f121e5a83abe
 +}
 diff --git a/frontend/src/ssp/team/calendar-access.test.jsx b/frontend/src/ssp/team/calendar-access.test.jsx
 new file mode 100644
-index 0000000000000000000000000000000000000000..24b42e512a752d08aa3a8ab1d65b79efc4b51a74
+index 0000000000000000000000000000000000000000..a9ea73fa2ff5e40c35198d65a7c1738aec7b84d9
 --- /dev/null
 +++ b/frontend/src/ssp/team/calendar-access.test.jsx
-@@ -0,0 +1,248 @@
+@@ -0,0 +1,282 @@
 +// @vitest-environment happy-dom
 +import React, { act } from 'react'
 +import { createRoot } from 'react-dom/client'
@@ -14773,17 +15693,17 @@ index 0000000000000000000000000000000000000000..24b42e512a752d08aa3a8ab1d65b79ef
 +import { keyOf, shift, targetOf, today } from './model.js'
 +
 +globalThis.IS_REACT_ACT_ENVIRONMENT=true
-+const mock=vi.hoisted(()=>({request:vi.fn(),viewer:'coach'}))
++const mock=vi.hoisted(()=>({request:vi.fn(),viewer:'coach',boot:{},load:vi.fn()}))
 +vi.mock('../../lib/api.js',()=>({api:mock.request}))
 +vi.mock('../../lib/running-world-records.ts',()=>({checkOwner:vi.fn()}))
 +vi.mock('../../lib/trainer-api.js',()=>({trainerRoles:()=>({trainer:true})}))
 +vi.mock('../../store/useStore.js',()=>{
-+  const state=()=>({user:{id:mock.viewer},config:{signed_in:true,trainers:{on:true}}})
++  const state=()=>({user:{id:mock.viewer},config:{signed_in:true,trainers:{on:true}},ready:true,loadConfig:mock.load,...mock.boot})
 +  const useStore=selector=>selector(state())
 +  useStore.getState=state
 +  return {useStore}
 +})
-+vi.mock('react-router-dom',()=>({Navigate:()=>null,useNavigate:()=>()=>{}}))
++vi.mock('react-router-dom',()=>({Navigate:({to})=><p>Redirect {to}</p>,useNavigate:()=>()=>{}}))
 +vi.mock('../Brand.jsx',()=>({SSPMark:()=>null,MotionSwitch:()=>null}))
 +// Like an import or draft panel, this child catches the failed access check
 +// locally. The owner of the calendar must still evict the old workspace.
@@ -14815,6 +15735,8 @@ index 0000000000000000000000000000000000000000..24b42e512a752d08aa3a8ab1d65b79ef
 +
 +beforeEach(()=>{
 +  mock.viewer='coach'
++  mock.boot={}
++  mock.load.mockReset().mockResolvedValue(null)
 +  mock.request.mockReset()
 +  vi.useFakeTimers({toFake:['Date','setInterval','clearInterval']})
 +  vi.setSystemTime(new Date('2026-12-23T11:00:00'))
@@ -14824,6 +15746,38 @@ index 0000000000000000000000000000000000000000..24b42e512a752d08aa3a8ab1d65b79ef
 +  root=null
 +  document.body.replaceChildren()
 +  vi.useRealTimers()
++})
++
++describe('cold start from a team link',()=>{
++  it.each([true,false])('holds the destination without reading any member until boot finishes (coach %s)',async coach=>{
++    if(!coach)mock.viewer=a.memberId
++    mock.boot={ready:false,config:null}
++    respond([a],[task(a,'a')])
++    const host=await mount()
++    await act(async()=>root.render(<TeamDesk coach={coach}/>))
++    expect(host.textContent).not.toContain('Redirect')
++    expect(host.textContent).toContain('确认团队权限')
++    mock.boot={ready:false}
++    await act(async()=>root.render(<TeamDesk coach={coach}/>))
++    expect(mock.request).not.toHaveBeenCalled()
++    mock.boot={ready:true,config:null}
++    await act(async()=>root.render(<TeamDesk coach={coach}/>))
++    expect(host.textContent).not.toContain('Redirect')
++    expect(host.textContent).not.toContain('同名模拟学员')
++    await click('重新确认团队权限')
++    expect(mock.load).toHaveBeenCalledTimes(1)
++    expect(mock.request).not.toHaveBeenCalled()
++    mock.boot={}
++    await act(async()=>root.render(<TeamDesk coach={coach}/>))
++    expect(mock.request.mock.calls[0]?.[0]).toBe(coach?'/api/trainer/team':'/api/sharing/team')
++    expect(host.querySelector('fieldset.tw-body')).toBeTruthy()
++  })
++  it.each([{signed_in:false,trainers:{on:true}},{signed_in:true,trainers:{on:false}}])('still refuses disabled or signed-out sessions',async config=>{
++    mock.boot={config}
++    expect((await mount()).textContent).toContain('Redirect /home')
++    expect(mock.request).not.toHaveBeenCalled()
++    expect(mock.load).not.toHaveBeenCalled()
++  })
 +})
 +
 +describe('full calendar reads',()=>{
@@ -19149,8 +20103,31 @@ index 0000000000000000000000000000000000000000..779667e5656954685a7108de52bf8789
 +    localStorage.clear()
 +  })
 +})
+diff --git a/frontend/src/store/useStore.config.test.jsx b/frontend/src/store/useStore.config.test.jsx
+index f2d735c02cb5a989cdbd786b73575142f971fdc2..b94e94a4ccda115c64dfd04492be37fa11d70f67 100644
+--- a/frontend/src/store/useStore.config.test.jsx
++++ b/frontend/src/store/useStore.config.test.jsx
+@@ -15,6 +15,18 @@ beforeEach(() => { api.mockReset(); useStore.setState({ config: null }) })
+ afterEach(() => { useStore.setState({ config: null }) })
+
+ describe('server config', () => {
++  it.each([[undefined, true], [408, true], [503, true], [403, false], [401, false], [429, false], [200, false]])(
++    'marks only a transient failure for sign-in recovery (status %s)', async (status, retryable) => {
++      api.mockRejectedValueOnce(Object.assign(new Error('failed'), { status }))
++      expect(await useStore.getState().loadConfig()).toBeNull()
++      expect(useStore.getState().configRetryable).toBe(retryable)
++      expect(useStore.getState().config).toBeNull()
++      expect(api).toHaveBeenCalledTimes(1)
++      api.mockResolvedValueOnce({ password_login: true })
++      expect(await useStore.getState().loadConfig()).toEqual({ password_login: true })
++      expect(useStore.getState().configRetryable).toBe(false)
++    })
++
+   it('loadConfig fetches once and then answers from the cache', async () => {
+     api.mockResolvedValue({ invite_only: true, allow_guest: false, coach: { enabled: true } })
+     expect(await useStore.getState().loadConfig()).toEqual({ invite_only: true, allow_guest: false, coach: { enabled: true } })
 diff --git a/frontend/src/store/useStore.js b/frontend/src/store/useStore.js
-index e439a505474e5ef9517ff9b73dfe58cf21d5234f..aad5f3cbf138d96dd6c5ea551296de81e35eac46 100644
+index e439a505474e5ef9517ff9b73dfe58cf21d5234f..8f1758c01b4d468784a415e9b7327c7eaf69cc92 100644
 --- a/frontend/src/store/useStore.js
 +++ b/frontend/src/store/useStore.js
 @@ -1601,6 +1601,13 @@ export const useStore = create((set, get) => {
@@ -19167,6 +20144,33 @@ index e439a505474e5ef9517ff9b73dfe58cf21d5234f..aad5f3cbf138d96dd6c5ea551296de81
      update(mut, push = true) {
        const prev = get().S
        // Under test, every change proves it left the previous state as it was: the draft shares
+@@ -1798,6 +1805,7 @@ export const useStore = create((set, get) => {
+     // fetch — the login screen and boot both read it, so it is fetched once and cached here
+     // rather than by each screen that happens to need it.
+     config: null,
++    configRetryable: false,
+     async loadConfig() {
+       if (get().config) return get().config
+       return get().refreshConfig()
+@@ -1809,8 +1817,16 @@ export const useStore = create((set, get) => {
+     async refreshConfig() {
+       if (configFetch) return configFetch
+       configFetch = (async () => {
+-        try { const c = await api('/api/config'); rememberDefaultLang(c); set({ config: c }); return c }
+-        catch { return null }
++        try {
++          const c = await api('/api/config')
++          rememberDefaultLang(c)
++          set({ config: c, configRetryable: false })
++          return c
++        } catch (e) {
++          // A login screen may retry a lost GET, never automatically replay a refusal or a rate limit.
++          set({ configRetryable: !e?.status || [408, 502, 503, 504].includes(e.status) })
++          return null
++        }
+         finally { configFetch = null }
+       })()
+       return configFetch
 diff --git a/frontend/src/store/useUI.js b/frontend/src/store/useUI.js
 index c5fb378027a8c22bdceb2d006d195f39a7edffa4..52952e9e91bd5b9f7ecfa78caedd064ecbdc266b 100644
 --- a/frontend/src/store/useUI.js
@@ -19777,33 +20781,36 @@ index 6d7a2879984e6d3e7f4a1392adaf25f0582d4811..b70ad52296a11af236db5cc05e79dba9
    </div>
  }
 diff --git a/frontend/src/views/Login.jsx b/frontend/src/views/Login.jsx
-index 4afe04d33f804bef5fabba5ea586641d070cf9f3..2a4d32e2fb48fac4278c6f15c66fb1a0dd379eae 100644
+index 4afe04d33f804bef5fabba5ea586641d070cf9f3..9769b0ebebe2962a0f7f5b7590fbcf98aa4d7959 100644
 --- a/frontend/src/views/Login.jsx
 +++ b/frontend/src/views/Login.jsx
-@@ -7,6 +7,9 @@ import { DEMO, REPO } from '../lib/demo.js'
+@@ -7,6 +7,11 @@ import { DEMO, REPO } from '../lib/demo.js'
  import { guestAllowed } from '../lib/guest.js'
  import { useState, useRef, useEffect } from 'react'
  import BrandLogo from '../components/BrandLogo.jsx'
 +import { Welcome, SourceLink, SSPMark } from '../ssp/Brand.jsx'
 +import { onPages, enterTeam } from '../ssp/pages.js'
++import { AccountRecovery } from '../ssp/AccountRecovery.jsx'
++import { MOBILE } from '../lib/mobile.js'
 +import { entryTitle } from '../lib/home-actions.js'
  import LanguageChip from '../components/LanguageChip.jsx'
  import { Button, Segmented } from '../components/ui.jsx'
  import { askAddDeviceData } from '../sheets.jsx'
-@@ -68,10 +71,11 @@ function RegisterSheet({ close }) {
+@@ -68,10 +73,11 @@ function RegisterSheet({ close }) {
    </>
  }
 
 -export default function Login() {
+-  const { setUser, adoptProfile, setGuest } = useStore()
 +export default function Login({ destination } = {}) {
-   const { setUser, adoptProfile, setGuest } = useStore()
++  const { setUser, adoptProfile, setGuest, loadConfig, configRetryable } = useStore()
    const config = useStore(s => s.config)
    const canGuest = guestAllowed(config)
 +  const next = import.meta.env.VITE_RUNNING_WORLD === '1' && destination && entryTitle(destination)
    const pwOn = passwordOn(config)
    const register = () => useUI.getState().openSheet(close => <RegisterSheet close={close} />)
    // Sign in with the identity provider (OIDC): first where the server offers it, the only button
-@@ -101,11 +105,29 @@ export default function Login() {
+@@ -101,11 +107,31 @@ export default function Login() {
    const head = <>
      {/* #1037: the language before anything else, in the corner where it stays out of the way. */}
      <LanguageChip />
@@ -19818,6 +20825,8 @@ index 4afe04d33f804bef5fabba5ea586641d070cf9f3..2a4d32e2fb48fac4278c6f15c66fb1a0
 +        <small>访客记录只保存在此浏览器。教练与学员连接需要账号。</small></>}
 +    </div> : import.meta.env.VITE_RUNNING_WORLD === '1' ? <Welcome /> :
 +      <h1 style={{ margin: '0 0 10px', display: 'flex', justifyContent: 'center' }}><BrandLogo size={36} /></h1>}
++    {import.meta.env.VITE_RUNNING_WORLD === '1' && !onPages && !DEMO && !MOBILE && !config &&
++      <AccountRecovery load={loadConfig} retryable={configRetryable} />}
    </>
    const wrap = { display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: '78vh', textAlign: 'center' }
 
@@ -19835,7 +20844,7 @@ index 4afe04d33f804bef5fabba5ea586641d070cf9f3..2a4d32e2fb48fac4278c6f15c66fb1a0
    // Demo build: no backend to sign in against — the only way in is the local guest profile.
    if (DEMO) return (
      <div className="narrow" style={wrap}>
-@@ -127,7 +149,7 @@ export default function Login() {
+@@ -127,7 +153,7 @@ export default function Login() {
        <div className="muted" style={{ marginBottom: 34 }}>{t('Your workouts. Your weights. Your profile.')}</div>
        {ssoNote}
        {ssoButton}
@@ -19844,7 +20853,7 @@ index 4afe04d33f804bef5fabba5ea586641d070cf9f3..2a4d32e2fb48fac4278c6f15c66fb1a0
        <div className="dim small" style={{ marginTop: 26, lineHeight: 1.5 }}>{t('This server signs everyone in with {0}. New here? Signing in makes your profile.', label)}</div>
        {/* The break-glass way: an admin's passkey still works when the provider is down. */}
        {webauthnOK() && (adminWay
-@@ -137,9 +159,9 @@ export default function Login() {
+@@ -137,9 +163,9 @@ export default function Login() {
    )
 
    return (
@@ -19856,7 +20865,7 @@ index 4afe04d33f804bef5fabba5ea586641d070cf9f3..2a4d32e2fb48fac4278c6f15c66fb1a0
        {ssoNote}
        {ssoButton}
        {webauthnOK() ? <>
-@@ -169,8 +191,9 @@ export default function Login() {
+@@ -169,8 +195,9 @@ export default function Login() {
          // Without passkeys and without the guest entrance there is no way in from this browser,
          // so say that plainly instead of offering a local profile that cannot be created.
          : t("This browser doesn't support passkeys, and this instance requires an account. Try a browser or device with passkey support.")}</div>}
